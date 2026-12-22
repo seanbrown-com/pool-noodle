@@ -59,7 +59,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import de.opennoodle.gallery.ui.design.components.Logo
+import de.opennoodle.gallery.ui.design.components.PoolNoodleIcon
 import de.opennoodle.gallery.ui.design.theme.Brand
 import kotlin.math.PI
 import kotlin.math.cos
@@ -72,8 +72,6 @@ import kotlin.random.Random
 // The sign-in intro, "Bloom". Times are milliseconds from the page appearing.
 
 internal const val PETALS_AT = 150f
-private const val PETAL_STAGGER = 90f
-private const val PETAL_TAKES = 1500f
 private const val TURN_TAKES = 2100f
 private const val RING_AT = 1400f
 private const val RING_TAKES = 1600f
@@ -247,19 +245,17 @@ internal fun BloomLight(intro: Intro, start: Offset, light: Offset, modifier: Mo
 
 private const val RING_STEPS = 7
 
-/**
- * The logo, petal by petal: each flies in from its side and locks into place, the whole turns to rest, then rises to [place] and
- * turns once a minute.
- */
+/** The app icon turns to rest and rises above the name. */
 @Composable
 internal fun BloomMark(intro: Intro, start: Offset, place: State<Place>, modifier: Modifier = Modifier) {
   val density = LocalDensity.current
   val full = with(density) { MARK.dp.toPx() }
   Box(modifier.fillMaxSize().wrapContentSize(Alignment.TopStart)) {
-    Canvas(
+    PoolNoodleIcon(
       Modifier.size(MARK.dp).graphicsLayer {
         val rise = intro.logo(RISE_AT, RISE_TAKES, Rise)
         val turn = intro.logo(PETALS_AT, TURN_TAKES)
+        alpha = turn
         val to = place.value
         val center = androidx.compose.ui.geometry.lerp(start, to.logo, rise)
         val s = lerp(full, to.logoSize, rise) / full * (.9f + .1f * turn)
@@ -270,33 +266,11 @@ internal fun BloomMark(intro: Intro, start: Offset, place: State<Place>, modifie
         val spin = (intro.ambient - SPIN_AT).coerceAtLeast(0f) / SPIN_TAKES
         rotationZ = -200f * (1 - turn) + 360f * (spin - floor(spin))
       }.testTag("mark").clearAndSetSemantics { },
-    ) {
-      val at = intro.at
-      val unit = size.width / Logo.SIZE
-      scale(unit, Offset.Zero) {
-        for ((i, petal) in Logo.petals.withIndex()) {
-          val p = intro.logo(PETALS_AT + i * PETAL_STAGGER, PETAL_TAKES)
-          if (p <= 0f && at < INTRO_END) continue
-          if (p >= 1f) {
-            drawPath(petal.path, petal.color)
-            continue
-          }
-          val (x, y) = FROM[i]
-          val left = 1 - p
-          withTransform({
-            translate(x * 70 * left, y * 90 * left)
-            rotate((if (i % 2 == 1) 300f else -300f) * left, CENTER)
-            scale(.4f + .6f * p, .4f + .6f * p, CENTER)
-          }) { drawPath(petal.path, petal.color, alpha = min(1f, p / .35f)) }
-        }
-      }
-    }
+    )
   }
 }
 
 private const val MARK = 132
-private val CENTER = Offset(Logo.SIZE / 2, Logo.SIZE / 2)
-private val FROM = listOf(0f to 1f, -1f to .3f, -.4f to -1f, .9f to -.6f, 1f to .5f)
 
 /**
  * The app's name, the page's title: letter by letter it rises, sharpens and appears. It is no wider than [width] pixels;

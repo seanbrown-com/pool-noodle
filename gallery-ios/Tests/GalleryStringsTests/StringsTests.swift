@@ -42,8 +42,8 @@ struct StringsTests {
   }
 
   @Test func stringsAreBrandedAsTheFlutterAppsAre() {
-    #expect(strings("en")(S.purchase_button_buy_immich) == "Support Noodle Gallery")
-    #expect(strings("de")(S.purchase_button_buy_immich) == "Noodle Gallery unterstützen")
+    #expect(strings("en")(S.purchase_button_buy_immich) == "Support PoolNoodle")
+    #expect(strings("de")(S.purchase_button_buy_immich) == "PoolNoodle unterstützen")
     for locale in Self.all where locale != .english {
       #expect(Self.catalog.raw(locale).compactMap(\.self).filter { $0.contains("Immich") }.isEmpty, "\(locale.tag)")
     }

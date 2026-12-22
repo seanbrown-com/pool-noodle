@@ -77,8 +77,8 @@ class StringsTest {
 
   @Test
   fun `strings are branded as the Flutter app's are`() {
-    assertEquals("Support Noodle Gallery", strings("en").get(S.purchase_button_buy_immich))
-    assertEquals("Noodle Gallery unterstützen", strings("de").get(S.purchase_button_buy_immich))
+    assertEquals("Support PoolNoodle", strings("en").get(S.purchase_button_buy_immich))
+    assertEquals("PoolNoodle unterstützen", strings("de").get(S.purchase_button_buy_immich))
     for (locale in shipped) {
       val catalog = StringCatalog(folder.resolve("${locale.tag}.bin").readBytes())
       val named = (0 until S.COUNT).mapNotNull { catalog[StringKey(it)] }.filter { "Immich" in it }

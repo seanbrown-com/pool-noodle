@@ -4,6 +4,7 @@
   import { assetViewerFadeDuration } from '#lib/constants.ts';
   import VideoFaceBox from '#lib/gallery/asset-viewer/VideoFaceBox.svelte';
   import { galleryViewerVideo } from '#lib/gallery/asset-viewer/viewer-video.ts';
+  import Captions from '#lib/gallery/home-videos/Captions.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
@@ -477,6 +478,7 @@
               <Icon slot="play" icon={mdiPlay} />
               <Icon slot="pause" icon={mdiPause} />
             </media-play-button>
+            <Captions id={assetId} video={isHlsElement(videoPlayer) ? videoPlayer.nativeEl : videoPlayer} />
             <media-time-display showduration class="rounded-lg p-2 outline-none"></media-time-display>
 
             <span class="grow"></span>

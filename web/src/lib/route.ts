@@ -56,6 +56,7 @@ export const Route = {
 
   // explore
   explore: () => '/explore',
+  homeVideos: () => '/tv',
   places: () => '/places',
 
   // folders

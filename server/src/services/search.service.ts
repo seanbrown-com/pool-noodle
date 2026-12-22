@@ -33,6 +33,7 @@ import {
   TagSuggestionResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
 import { assertGallerySearchScope } from 'src/gallery/utils/search-scope.js';
+import { requestedSearchDistance } from 'src/gallery/utils/smart-search.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -502,7 +503,12 @@ export class SearchService extends BaseService {
 
     const { hasNextPage, items } = await this.searchRepository.searchSmartV3(
       { take: dto.size, cursor },
-      { filter, withExif: dto.withExif, embedding },
+      {
+        filter,
+        withExif: dto.withExif,
+        embedding,
+        maxDistance: requestedSearchDistance(dto.maxDistance, machineLearning.clip.maxDistance),
+      },
       scope,
     );
 

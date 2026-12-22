@@ -1,0 +1,93 @@
+# Overlay for docker/docker-compose.yml. Compose resolves paths relative to docker/.
+x-library: &library
+  type: bind
+  source: ${HOME_VIDEO_PATH:?Set HOME_VIDEO_PATH to the mounted NAS folder}
+  target: /mnt/home-videos
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  immich-server:
+    image: local/pool-noodle:home-videos
+    pull_policy: never
+    volumes:
+      - *library
+
+  immich-machine-learning:
+    image: local/pool-noodle-ml:home-videos
+    pull_policy: never
+
+  home-video-api:
+    build:
+      context: ../tools/home-videos
+      target: api
+    restart: unless-stopped
+    environment:
+      GALLERY_URL: http://immich-server:2283
+    volumes:
+      - video-index:/index:ro
+
+  home-video-indexer:
+    profiles: [index]
+    build:
+      context: ../tools/home-videos
+      target: indexer
+    environment:
+      GALLERY_URL: http://immich-server:2283
+      VIDEO_LIBRARY_ROOT: /mnt/home-videos
+    volumes:
+      - *library
+      - video-index:/index
+      - video-models:/models
+
+  home-video-titler:
+    build:
+      context: ../tools/home-videos
+      target: indexer
+    entrypoint: ["python", "titler.py"]
+    restart: unless-stopped
+    cpu_shares: 96
+    cpus: 1.0
+    mem_limit: 1600m
+    environment:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - video-index:/index
+      - video-models:/models
+
+  home-video-refiner:
+    build:
+      context: ../tools/home-videos
+      target: indexer
+    entrypoint: ["python", "refine.py"]
+    restart: unless-stopped
+    cpu_shares: 64
+    cpus: 1.0
+    mem_limit: 3200m
+    environment:
+      VIDEO_LIBRARY_ROOT: /mnt/home-videos
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - *library
+      - video-index:/index
+      - video-models:/models
+
+  home-video-gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HOME_VIDEO_BIND:-127.0.0.1}:2284:2284"
+    volumes:
+      - ../tools/home-videos/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - immich-server
+      - home-video-api
+
+volumes:
+  video-index:
+  video-models:

@@ -2,7 +2,7 @@ import 'dart:io';
 
 const String kMobileMetadataKey = "mobile-app";
 
-const String kAppTitle = 'Noodle Gallery';
+const String kAppTitle = 'PoolNoodle';
 
 // Number of log entries to retain on app start
 const int kLogTruncateLimit = 2000;

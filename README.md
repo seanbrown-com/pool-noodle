@@ -10,33 +10,36 @@
 
 <p align="center">
   <a href="#">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="design/gallery-logo-stacked-dark.svg">
-      <img src="design/gallery-logo-stacked-light.svg" width="390" alt="Noodle Gallery logo" title="Noodle Gallery Logo">
-    </picture>
+    <img src="branding/assets/poolnoodle.png" width="88" alt="">
   </a>
 </p>
+<h1 align="center">PoolNoodle</h1>
 <h3 align="center">High performance self-hosted photo and video management solution</h3>
 <h4 align="center">
-  <a href="https://opennoodle.de/install">Install in 5 minutes</a>
+  <a href="tools/home-videos/README.md">Set up PoolNoodle</a>
   ·
-  <a href="https://demo.opennoodle.de">Try the live demo</a>
+  <a href="https://demo.opennoodle.de">Try the upstream demo</a>
 </h4>
 <br/>
 
 <p align="center">
   <a href="https://demo.opennoodle.de">
-    <img src="design/gallery-screenshot.webp" width="100%" alt="The Noodle Gallery photo timeline, with Shared Spaces in the sidebar, the filter panel open, and generated trip memories across the top">
+    <img src="design/gallery-screenshot.webp" width="100%" alt="The PoolNoodle photo timeline, with Shared Spaces in the sidebar, the filter panel open, and generated trip memories across the top">
   </a>
 </p>
 
 > [!NOTE]
-> This is a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.0, and we rebase onto new upstream releases as they land. See [What's Different](#whats-different-from-upstream-immich) below.
+> PoolNoodle is based on [Noodle Gallery](https://github.com/open-noodle/gallery), a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.0, and we rebase onto new upstream releases as they land. See [What's Different](#whats-different-from-upstream-immich) below.
 
-> [!TIP]
-> **Already running Immich?** Switching to Gallery is a three-line config change: two image names in your `docker-compose.yml` and `IMMICH_VERSION=v5` in your `.env`. Your library and database are fully compatible. See the [install guide](https://opennoodle.de/install/#migrate-from-immich).
->
-> **Not for you?** A one-command [switch-back script](https://docs.opennoodle.de/guides/switch-back-to-immich) cleans up Gallery-specific tables and columns and puts you back on upstream Immich. Your photos and videos never move.
+## Test PoolNoodle locally with Docker
+
+With Docker running, run this from the repository root. The build and all services run in containers. This creates an isolated test library in Docker volumes and leaves any existing Immich installation and NAS folders alone.
+
+```bash
+docker compose -f tools/home-videos/local.yaml up -d --build --wait
+```
+
+Open [PoolNoodle](http://127.0.0.1:2284), create your admin account and upload a few clips. See the [local testing guide](tools/home-videos/README.md#test-locally-with-docker) for video previews, subtitles, and stop and restart commands.
 
 ## What's Different from Upstream Immich
 
@@ -58,6 +61,8 @@ Partner Sharing is all-or-nothing and albums belong to whoever made them. There 
 - [Bulk Add to Spaces](https://opennoodle.de/features/bulk-add) adds hundreds of thousands of photos to a Space in one click, in the background.
 
 ### Search and discovery
+
+- [Home videos on a NAS and Fire TV](tools/home-videos/README.md) covers the optional video browser, themed albums, hover clips, local subtitles and spoken-word search in this fork.
 
 Each page has its own search bar, and no global keyboard shortcut gets you into search. Smart-search results can't be sorted or threshold-tuned, filters work in isolation, and the map has no filter panel of its own.
 
@@ -101,7 +106,9 @@ Filtering the timeline in the Immich mobile app means switching to a separate ta
 
 ---
 
-## Switching to This Fork
+## Switching to upstream Noodle Gallery
+
+The following instructions refer to the published Gallery images. Use the [PoolNoodle guide](tools/home-videos/README.md) to run this checkout with Home videos.
 
 The switch is a small edit to your Docker Compose setup: the image names, and the version variable if you pin one. Your existing database, configuration and media files are fully compatible.
 

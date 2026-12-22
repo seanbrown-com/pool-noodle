@@ -114,8 +114,7 @@ struct BloomBackdrop: View {
   }
 }
 
-/// The logo, petal by petal: each flies in from its side spinning and locks into place, the whole turns to rest, rises by
-/// `start` to where it is laid out (`side` points), and turns once a minute.
+/// The app icon turns to rest and rises above the name.
 struct BloomMark: View {
   let intro: Intro
   let reduced: Bool
@@ -124,15 +123,14 @@ struct BloomMark: View {
   let side: CGFloat
 
   static let full: CGFloat = 132
-  /// Where each petal comes from, in units of 70 and 90 of the logo's grid: bottom, left, top, upper right, right.
-  private static let from: [(CGFloat, CGFloat)] = [(0, 1), (-1, 0.3), (-0.4, -1), (0.9, -0.6), (1, 0.5)]
 
   var body: some View {
     TimelineView(.animation(minimumInterval: intro.isOver ? BloomMotion.ambientFrame : nil, paused: reduced)) { time in
       let t = intro.logoAt(time.date)
       let rise = BloomMotion.rising(at: t), turn = BloomMotion.turn(at: t)
       let size = (Self.full + (side - Self.full) * rise) * (0.9 + 0.1 * turn)
-      petals(t)
+      PoolNoodleIcon()
+        .opacity(turn)
         .frame(width: Self.full, height: Self.full)
         .rotationEffect(.degrees(-200 * (1 - turn) + BloomMotion.spin(at: intro.ambient(time.date), reduced: reduced)))
         .scaleEffect(size / Self.full)
@@ -140,22 +138,6 @@ struct BloomMark: View {
     }
     .frame(width: side, height: side)
     .accessibilityHidden(true)
-  }
-
-  private func petals(_ t: Double) -> some View {
-    let unit = Self.full / GalleryMarkPetal.grid
-    return ZStack {
-      ForEach(0..<GalleryMarkPetal.count, id: \.self) { i in
-        let p = BloomMotion.petal(i, at: t), left = 1 - p
-        let (x, y) = Self.from[i]
-        GalleryMarkPetal(i)
-          .fill(GalleryMarkPetal.colors[i])
-          .scaleEffect(0.4 + 0.6 * p)
-          .rotationEffect(.degrees((i % 2 == 1 ? 300 : -300) * left))
-          .offset(x: x * 70 * left * unit, y: y * 90 * left * unit)
-          .opacity(min(1, p / 0.35))
-      }
-    }
   }
 }
 

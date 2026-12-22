@@ -1,0 +1,8 @@
+:2284 {
+    handle /api/home-videos/* {
+        reverse_proxy home-video-api:8000
+    }
+    handle {
+        reverse_proxy immich-server:2283
+    }
+}

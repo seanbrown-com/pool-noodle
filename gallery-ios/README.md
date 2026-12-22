@@ -48,7 +48,7 @@ tools/build.sh [GalleryPreview ...]               # generates the project and bu
 
 `Config/Signing.xcconfig` decides which app is built. By default it is the preview, `de.opennoodle.gallery.preview`, named
 "Gallery Preview", which installs beside the Flutter app and answers only its own URL scheme. `GALLERY_IDENTITY=gallery`
-builds the real app, `de.opennoodle.gallery`, named "Noodle Gallery", with the Flutter app's app group and URL schemes, so it
+builds the real app, `de.opennoodle.gallery`, named "PoolNoodle", with the Flutter app's app group and URL schemes, so it
 is the next build of the same TestFlight and App Store record. `DEVELOPMENT_TEAM` there is the team that owns that record;
 `Config/Signing.local.xcconfig` (not in git) may override any setting.
 

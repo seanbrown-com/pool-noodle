@@ -82,18 +82,20 @@ class BloomTest {
   }
 
   @Test
-  fun `the petals fly in, the logo rises above the name, then the form comes`() {
+  fun `the icon turns, rises above the name, then the form comes`() {
     show()
     at(600)
-    // Still at the centre of the page and full size, the petals on their way.
+    // The icon turns in place before rising above the name.
     val early = mark()
     assertEquals(915 / 2f, early.center.y, 2f)
     assertTrue(early.width > 120f)
     assertFalse(nextShown())
-    val before = window()
-    at(100)
-    assertFalse("still moving", before.contentEquals(window()))
-    at(3800)
+    // Track the rotated icon's bounds. Background animation alone cannot satisfy this check.
+    at(400)
+    val turning = mark()
+    assertEquals(early.center.y, turning.center.y, 2f)
+    assertTrue("icon is still turning", abs(early.width - turning.width) > 2f)
+    at(3500)
     assertAtRest()
     assertTrue(nextShown())
     at(300)

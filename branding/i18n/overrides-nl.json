@@ -1,22 +1,22 @@
 {
   "admin": {
-    "notification_email_from_address_description": "E-mailadres van de afzender, bijvoorbeeld: \"Noodle Gallery <noreply@example.com>\". Zorg ervoor dat je een adres gebruikt waarvandaan je e-mails mag versturen."
+    "notification_email_from_address_description": "E-mailadres van de afzender, bijvoorbeeld: \"PoolNoodle <noreply@example.com>\". Zorg ervoor dat je een adres gebruikt waarvandaan je e-mails mag versturen."
   },
-  "buy": "Noodle Gallery steunen",
-  "install_app_title": "Noodle Gallery installeren",
-  "intent_upload_to_app": "Uploaden naar Noodle Gallery",
-  "intent_view_in_app": "Bekijken in Noodle Gallery",
+  "buy": "PoolNoodle steunen",
+  "install_app_title": "PoolNoodle installeren",
+  "intent_upload_to_app": "Uploaden naar PoolNoodle",
+  "intent_view_in_app": "Bekijken in PoolNoodle",
   "my_immich_description": "Kopieer een link naar deze pagina",
   "my_immich_title": "Paginalink",
-  "purchase_activated_subtitle": "Bedankt dat je Noodle Gallery en opensourcesoftware steunt",
-  "purchase_button_buy_immich": "Noodle Gallery steunen",
+  "purchase_activated_subtitle": "Bedankt dat je PoolNoodle en opensourcesoftware steunt",
+  "purchase_button_buy_immich": "PoolNoodle steunen",
   "purchase_discord_button": "Word lid van onze Discord",
   "purchase_discord_description": "Neem contact met ons op via Discord als je wilt weten hoe je het project kunt steunen.",
-  "purchase_discord_title": "Wil je Noodle Gallery steunen?",
+  "purchase_discord_title": "Wil je PoolNoodle steunen?",
   "purchase_github_button": "Geef een ster op GitHub",
-  "purchase_github_description": "Geef ons een ster op GitHub zodat anderen Noodle Gallery makkelijker ontdekken.",
+  "purchase_github_description": "Geef ons een ster op GitHub zodat anderen PoolNoodle makkelijker ontdekken.",
   "purchase_github_title": "Geef ons een ster op GitHub",
-  "purchase_license_subtitle": "Steun Noodle Gallery om de doorlopende ontwikkeling van de dienst te financieren",
-  "purchase_panel_info_2": "We zetten ons in om geen paywalls toe te voegen. Wil je de doorlopende ontwikkeling van Noodle Gallery steunen, neem dan contact met ons op via Discord.",
+  "purchase_license_subtitle": "Steun PoolNoodle om de doorlopende ontwikkeling van de dienst te financieren",
+  "purchase_panel_info_2": "We zetten ons in om geen paywalls toe te voegen. Wil je de doorlopende ontwikkeling van PoolNoodle steunen, neem dan contact met ons op via Discord.",
   "version_announcement_closing": "Je vriend, Pierre"
 }

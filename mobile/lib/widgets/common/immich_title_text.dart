@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 
 class ImmichTitleText extends StatelessWidget {
@@ -9,7 +10,7 @@ class ImmichTitleText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Noodle Gallery',
+      kAppTitle,
       textAlign: TextAlign.center,
       style: TextStyle(
         fontSize: fontSize * 0.7,

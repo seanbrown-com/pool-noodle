@@ -19,6 +19,7 @@
     lensFilter,
     ownerFilter,
   } from '#lib/gallery/asset-viewer/detail-panel-filters.ts';
+  import FileLabel from '#lib/gallery/home-videos/FileLabel.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
@@ -26,7 +27,6 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { truncateMiddle } from '#lib/utils.ts';
   import { canEditAsset } from '#lib/utils/asset-editability.ts';
   import { delay, getDimensions } from '#lib/utils/asset-utils.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
@@ -190,7 +190,7 @@
               filter={filenameFilter(asset)}
               class="break-all whitespace-pre-wrap"
             >
-              <span title={asset.originalFileName}>{truncateMiddle(asset.originalFileName)}</span>
+              <FileLabel {asset} enabled={isOwner && canFilter} />
             </FilterValue>
             {#if asset.originalPath}
               <IconButton

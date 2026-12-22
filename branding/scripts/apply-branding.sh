@@ -9,7 +9,6 @@ CONFIG="$BRANDING_DIR/config.json"
 # Read config values
 NAME=$(jq -r '.name' "$CONFIG")
 NAME_SHORT=$(jq -r '.name_short' "$CONFIG")
-NAME_SLUG=$(jq -r '.name_slug' "$CONFIG")
 DESCRIPTION=$(jq -r '.description' "$CONFIG")
 UPSTREAM_NAME=$(jq -r '.upstream_name' "$CONFIG")
 UPSTREAM_NAME_LOWER=$(printf '%s' "$UPSTREAM_NAME" | tr '[:upper:]' '[:lower:]')
@@ -519,10 +518,9 @@ patch_emails() {
   local notification="$REPO_ROOT/server/src/services/notification.service.ts"
   local notification_admin="$REPO_ROOT/server/src/services/notification-admin.service.ts"
 
-  # Shared layout — brand logo image + alt text
+  # Render the configured name even when mail clients block remote images.
   if [[ -f "$layout" ]]; then
-    sed -i "s|https://immich\.app/img/immich-logo-inline-light\.png|${EMAIL_ASSET_BASE_URL}/immich-logo-inline-light.png|g" "$layout"
-    sed -i "s|alt=\"Immich\"|alt=\"${NAME}\"|g" "$layout"
+    sed -i "s/, Img,/,/; /<Img$/,/\/>/c\              <Text className=\"text-center text-2xl font-bold\">${NAME}</Text>" "$layout"
     echo "  Patched immich.layout.tsx"
   fi
 
@@ -619,7 +617,6 @@ patch_assets() {
 
   copy_if_exists "$assets/favicon.png" \
     "$REPO_ROOT/web/static/favicon.png" \
-    "$REPO_ROOT/web/static/apple-icon-180.png" \
     "$REPO_ROOT/docs/static/img/favicon.png"
 
   # Sized favicons (generated from favicon.png if convert is available)
@@ -631,10 +628,14 @@ patch_assets() {
     echo "  Generated sized favicons"
   fi
 
-  # PWA manifest icons
-  copy_if_exists "$assets/app-icon.png" \
-    "$REPO_ROOT/web/static/manifest-icon-192.maskable.png" \
-    "$REPO_ROOT/web/static/manifest-icon-512.maskable.png"
+  # Maskable icons use a solid background. Keep the rounded tile for normal browser icons.
+  local imagemagick=convert
+  if command -v magick &>/dev/null; then imagemagick=magick; fi
+  for size in 192 512; do
+    "$imagemagick" "$assets/app-icon.png" -resize "${size}x${size}" -strip \
+      "$REPO_ROOT/web/static/manifest-icon-${size}.maskable.png"
+  done
+  "$imagemagick" "$assets/app-icon-ios.png" -resize 180x180 -strip "$REPO_ROOT/web/static/apple-icon-180.png"
 
   # Logo variants for web, docs, design, mobile
   copy_if_exists "$assets/logo-inline-light.svg" \
@@ -751,14 +752,21 @@ patch_assets() {
     fi
   done
 
-  # Android mipmap launcher icons
-  for density in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
-    copy_if_exists "$assets/app-icon.png" \
+  # Legacy Android launcher sizes use the rounded tile.
+  for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+    case "$density" in
+      mdpi) size=48 ;;
+      hdpi) size=72 ;;
+      xhdpi) size=96 ;;
+      xxhdpi) size=144 ;;
+      xxxhdpi) size=192 ;;
+    esac
+    "$imagemagick" "$assets/app-icon-transparent.png" -resize "${size}x${size}" -strip \
       "$REPO_ROOT/mobile/android/app/src/main/res/mipmap-${density}/ic_launcher.png"
   done
 
   # Android adaptive icon foreground
-  copy_if_exists "$assets/app-icon-adaptive-fg.png" \
+  copy_if_exists "$assets/mobile/android/ic_launcher_foreground.png" \
     "$REPO_ROOT/mobile/assets/immich-logo-android-adaptive-icon.png"
 
   # Android adaptive icon drawables (referenced by mipmap-anydpi-v26/ic_launcher.xml)
@@ -767,7 +775,7 @@ patch_assets() {
   copy_if_exists "$assets/mobile/android/ic_launcher_monochrome.png" \
     "$REPO_ROOT/mobile/android/app/src/main/res/drawable/ic_launcher_monochrome.png"
 
-  # Mobile in-app wordmark (camera + "gallery" text shown in app bar dialog)
+  # Legacy assets retained for older Flutter clients.
   copy_if_exists "$assets/mobile/wordmark-light.png" \
     "$REPO_ROOT/mobile/assets/immich-text-light.png"
   copy_if_exists "$assets/mobile/wordmark-dark.png" \
@@ -930,16 +938,14 @@ patch_ios() {
   sed -i "s/PRODUCT_NAME = Immich/PRODUCT_NAME = \"${NAME}\"/g" "$pbxproj"
 
   # Info.plist — bundle name
-  sed -i "s|<string>immich_mobile</string>|<string>${NAME_SLUG}</string>|g" "$info_plist"
+  sed -i "s|<string>immich_mobile</string>|<string>${NAME}</string>|g" "$info_plist"
 
   # Info.plist stays byte-identical to upstream in source. Every edit below matches on content,
   # never on indentation, so upstream re-serializing the file (tabs or spaces) cannot break it.
 
   # Info.plist — register branded URL scheme alongside immich:// (additive, idempotent).
   # Inserted on the line after the CFBundleURLSchemes <string>immich</string>, with its indent,
-  # unless that next line already is the branded scheme. Checking the neighbour rather than
-  # "the scheme appears anywhere" matters: CFBundleName becomes <string>${NAME_SLUG}</string>,
-  # which equals the scheme when NAME_SLUG == DEEP_LINK_SCHEME.
+  # unless that next line already is the branded scheme.
   sed -i -E "/^[[:space:]]*<string>immich<\/string>\$/{N;/\n[[:space:]]*<string>${DEEP_LINK_SCHEME}<\/string>\$/!s|^([[:space:]]*)<string>immich</string>\n|&\1<string>${DEEP_LINK_SCHEME}</string>\n|}" "$info_plist"
 
   # Info.plist — permission prompts (config.json mobile.ios_usage_descriptions). Replaces the
@@ -1028,8 +1034,8 @@ patch_cli() {
   if [[ -f "$cli_pkg" ]]; then
     local tmp
     tmp=$(mktemp)
-    jq --arg bin "$CLI_BIN_NAME" \
-      '.bin = { ($bin): "./bin/immich" } | .description = "Command Line Interface (CLI) for Noodle Gallery"' \
+    jq --arg bin "$CLI_BIN_NAME" --arg name "$NAME" \
+      '.bin = { ($bin): "./bin/immich" } | .description = "Command Line Interface (CLI) for \($name)"' \
       "$cli_pkg" > "$tmp"
     chmod 644 "$tmp"
     mv "$tmp" "$cli_pkg"
@@ -1047,8 +1053,6 @@ patch_docs() {
   if [[ -f "$docusaurus" ]]; then
     sed -i "s/title: 'Immich'/title: '${NAME}'/g" "$docusaurus"
     sed -i "s|url: 'https://docs\.immich\.app'|url: '${DOCS_URL}'|g" "$docusaurus"
-    # Replace remaining user-facing "Immich" references (navbar, footer, etc.)
-    sed -i "s/Immich/${NAME}/g" "$docusaurus"
     echo "  Patched docusaurus.config.js"
   fi
 }

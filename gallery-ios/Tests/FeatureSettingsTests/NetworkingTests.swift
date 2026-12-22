@@ -114,13 +114,13 @@ struct NetworkingTests {
   @Test func theDisclosureSaysWhatIsReadWhyAndWhatIsNotKept() {
     let english = strings(S.location_permission_content_ios)
     for said in [
-      "Noodle Gallery", "precise location", "Wi-Fi network name", "saved on this device for matching", "automatic server switching",
+      "PoolNoodle", "precise location", "Wi-Fi network name", "saved on this device for matching", "automatic server switching",
       "precise device location is not stored or shared",
     ] { #expect(english.contains(said), "\(said)") }
     #expect(!english.contains("Android") && !english.contains("Immich"))
     for code in ["de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
       let there = StringCatalog.shared.strings(AppLocale(code))(S.location_permission_content_ios)
-      #expect(there != english && there.contains("Noodle Gallery") && there.contains("iOS") && !there.contains("Android"), "\(code)")
+      #expect(there != english && there.contains("PoolNoodle") && there.contains("iOS") && !there.contains("Android"), "\(code)")
     }
   }
 

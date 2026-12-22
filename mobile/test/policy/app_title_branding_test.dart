@@ -15,6 +15,6 @@ void main() {
   });
 
   test('kAppTitle carries the fork brand name', () {
-    expect(kAppTitle, 'Noodle Gallery');
+    expect(kAppTitle, 'PoolNoodle');
   });
 }

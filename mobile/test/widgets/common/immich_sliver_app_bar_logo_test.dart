@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
@@ -13,6 +12,7 @@ import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/user.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/gallery/search/search.providers.dart';
+import 'package:immich_mobile/gallery/widgets/app_wordmark.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/models/cast/cast_manager_state.dart';
@@ -120,7 +120,7 @@ void main() {
 
   // #1030: AppBar measures its actions first and hands the title only what is left
   // (`maxWidth = barWidth - trailingWidth - 2 * titleSpacing`). The logo is a BoxFit.contain
-  // SvgPicture, so it silently absorbed the difference and changed size as the sync spinner
+  // AppWordmark, so it silently absorbed the difference and changed size as the sync spinner
   // and the sort button came and went. These are the two phone widths the fix has to hold at:
   // the iPhone 14/15 class and the Galaxy S / budget-Android class.
   const phoneWidths = <double>[390, 360];
@@ -183,7 +183,8 @@ void main() {
     bool busy = false,
   }) async {
     await pumpAppBar(tester, width: width, actions: actions, busy: busy);
-    return tester.getSize(find.byType(SvgPicture));
+    expect(find.text('PoolNoodle'), findsOneWidget);
+    return tester.getSize(find.byType(AppWordmark));
   }
 
   group('ImmichSliverAppBar logo', () {
@@ -239,10 +240,10 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await pumpAppBar(tester, width: 390, actions: PhotosTimelineAppBar.actions);
-      final logoWhenIdle = tester.getRect(find.byType(SvgPicture));
+      final logoWhenIdle = tester.getRect(find.byType(AppWordmark));
 
       await pumpAppBar(tester, width: 390, actions: PhotosTimelineAppBar.actions, busy: true);
-      final logoWhenSyncing = tester.getRect(find.byType(SvgPicture));
+      final logoWhenSyncing = tester.getRect(find.byType(AppWordmark));
 
       expect(
         logoWhenSyncing,

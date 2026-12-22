@@ -47,7 +47,7 @@ struct ProjectTests {
     #expect(Set([preview["URL_SCHEME"], preview["URL_SCHEME_UPSTREAM"]]) == ["noodle-gallery-preview"])
     #expect(gallery["APP_ID"] == "de.opennoodle.gallery" && gallery["GROUP_ID"] == "group.de.opennoodle.gallery.share")
     #expect(Set([gallery["URL_SCHEME"], gallery["URL_SCHEME_UPSTREAM"]]) == ["noodle-gallery", "immich"])
-    #expect(gallery["DISPLAY_NAME"] == "Noodle Gallery")
+    #expect(gallery["DISPLAY_NAME"] == "PoolNoodle")
     // Above the last Flutter build, or the upload is refused.
     #expect(Int(gallery["CURRENT_PROJECT_VERSION"] ?? "") ?? 0 > 319)
     #expect((gallery["MARKETING_VERSION"] ?? "").compare("5.11.1", options: .numeric) == .orderedDescending)

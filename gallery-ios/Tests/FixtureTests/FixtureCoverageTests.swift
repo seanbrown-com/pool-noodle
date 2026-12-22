@@ -43,6 +43,7 @@ struct FixtureCoverageTests {
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
   static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    "actions/video-captions.json": ("CaptionTimelineTests", []),
     "sync/canonical-schema.json": ("CanonicalExportTests", []),
     "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
     "sync/deletes": ("SyncFixtureTests", []),

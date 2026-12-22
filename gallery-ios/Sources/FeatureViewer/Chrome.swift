@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import CoreModel
+import GalleryImages
 import GalleryStrings
 import Observation
 import UIKit
@@ -257,6 +258,8 @@ final class VideoControls: UIView {
   private let strings: Strings
   private let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
   private let play = UIButton(type: .system), sound = UIButton(type: .system)
+  private let cc = UIButton(type: .system)
+  let captionLine = UILabel()
   let slider = UISlider()
   private let now = UILabel(), total = UILabel()
   private var session: VideoSession?
@@ -284,7 +287,19 @@ final class VideoControls: UIView {
     slider.addTarget(self, action: #selector(began), for: .touchDown)
     slider.addTarget(self, action: #selector(moved), for: .valueChanged)
     slider.addTarget(self, action: #selector(ended), for: [.touchUpInside, .touchUpOutside, .touchCancel])
-    for b in [play, sound] {
+    captionLine.numberOfLines = 0
+    captionLine.textColor = .white
+    captionLine.backgroundColor = .black.withAlphaComponent(0.8)
+    captionLine.textAlignment = .center
+    captionLine.font = .preferredFont(forTextStyle: .body)
+    captionLine.adjustsFontForContentSizeCategory = true
+    cc.isHidden = true
+    cc.addAction(
+      UIAction { [weak self] _ in
+        self?.session?.captionsEnabled.toggle()
+        self?.onUse()
+      }, for: .touchUpInside)
+    for b in [play, cc, sound] {
       b.tintColor = .white
       b.showsLargeContentViewer = true
       b.isPointerInteractionEnabled = true
@@ -303,13 +318,14 @@ final class VideoControls: UIView {
       }, for: .touchUpInside)
     play.accessibilityLabel = strings(S.play)
     sound.accessibilityLabel = strings(S.viewer_sound_off)
-    for v in [play, now, slider, total, sound] as [UIView] { glass.contentView.addSubview(v) }
+    for v in [play, now, slider, total, cc, sound] as [UIView] { glass.contentView.addSubview(v) }
     isHidden = true
   }
 
   required init?(coder: NSCoder) { nil }
 
   func set(_ s: VideoSession?) {
+    captionLine.text = nil
     session = s
     isHidden = s == nil
     watch()
@@ -344,6 +360,14 @@ final class VideoControls: UIView {
     sound.accessibilityLabel = strings(quiet ? S.viewer_sound_on : S.viewer_sound_off)
     sound.largeContentTitle = sound.accessibilityLabel
     let duration = s.duration, position = s.position
+    if cc.isHidden != s.captions.isEmpty {
+      cc.isHidden = s.captions.isEmpty
+      setNeedsLayout()
+    }
+    let enabled = s.captionsEnabled
+    cc.accessibilityLabel = strings(enabled ? S.media_chrome_disable_captions : S.media_chrome_enable_captions)
+    cc.setImage(UIImage(systemName: enabled ? "captions.bubble.fill" : "captions.bubble"), for: .normal)
+    captionLine.text = enabled && position.isFinite ? s.captions.caption(at: Int(position * 1000)) : nil
     slider.maximumValue = Float(max(duration, 0.01))
     slider.isEnabled = s.isReady && duration > 0
     if !slider.isTracking { slider.value = Float(min(position, duration)) }
@@ -382,7 +406,9 @@ final class VideoControls: UIView {
     left.frame = CGRect(x: 4, y: 0, width: 44, height: h)
     right.frame = CGRect(x: bounds.width - 48, y: 0, width: 44, height: h)
     now.frame = CGRect(x: 50, y: 0, width: now.bounds.width, height: h)
-    total.frame = CGRect(x: bounds.width - 50 - total.bounds.width, y: 0, width: total.bounds.width, height: h)
+    let space: CGFloat = cc.isHidden ? 0 : 44
+    cc.frame = CGRect(x: right.frame.minX - space, y: 0, width: space, height: h)
+    total.frame = CGRect(x: bounds.width - 50 - space - total.bounds.width, y: 0, width: total.bounds.width, height: h)
     slider.semanticContentAttribute = .forceLeftToRight
     slider.frame = CGRect(x: now.frame.maxX + 10, y: 0, width: max(20, total.frame.minX - now.frame.maxX - 20), height: h)
   }

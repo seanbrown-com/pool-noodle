@@ -5,7 +5,7 @@ const prism = require('prism-react-renderer');
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'Gallery',
+  title: 'PoolNoodle',
   tagline: 'Self-hosted photo and video management solution',
   url: 'https://docs.opennoodle.de',
   baseUrl: '/',
@@ -101,10 +101,10 @@ const config = {
         maxHeadingLevel: 4,
       },
       navbar: {
+        title: 'PoolNoodle',
         logo: {
-          alt: 'Gallery Logo',
-          src: 'img/gallery-logo-inline-light.svg',
-          srcDark: 'img/gallery-logo-inline-dark.svg',
+          alt: 'PoolNoodle Logo',
+          src: 'img/poolnoodle.png',
           className: 'rounded-none',
         },
         items: [
@@ -162,17 +162,17 @@ const config = {
             title: 'Upstream',
             items: [
               {
-                label: 'Immich',
+                label: 'Project',
                 href: 'https://immich.app',
               },
               {
-                label: 'Immich Docs',
+                label: 'Documentation',
                 href: 'https://docs.immich.app',
               },
             ],
           },
         ],
-        copyright: `Gallery is a fork of Immich, available as open source under the terms of the GNU AGPL v3 License.`,
+        copyright: `PoolNoodle is based on Noodle Gallery and distributed under the GNU AGPL v3 License.`,
       },
       prism: {
         theme: prism.themes.github,

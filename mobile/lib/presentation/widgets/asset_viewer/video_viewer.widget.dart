@@ -7,6 +7,7 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/video/captions.dart';
 import 'package:immich_mobile/gallery/video/data_saver_video.dart';
 import 'package:immich_mobile/gallery/video_faces/video_moments.widgets.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
@@ -341,6 +342,8 @@ class NativeVideoViewerState extends ConsumerState<NativeVideoViewer> with Widge
               child: NativeVideoPlayerView(onViewReady: _initController),
             ),
             VideoFaceBoxOverlay(assetId: widget.asset.id),
+            if (_isVideoReady && widget.isCurrent && widget.asset.isVideo)
+              Positioned.fill(child: CaptionLine(player: widget.asset.id, remoteId: widget.asset.remoteId)),
             Center(
               child: AnimatedOpacity(
                 opacity: status == VideoPlaybackStatus.buffering ? 1.0 : 0.0,

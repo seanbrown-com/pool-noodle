@@ -6,15 +6,15 @@ import 'package:immich_mobile/generated/codegen_loader.g.dart';
 
 void main() {
   const englishMapDisclosure =
-      'Noodle Gallery collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Your location is not stored, sent to your server or shared. Do you want to allow location access now?';
+      'PoolNoodle collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Your location is not stored, sent to your server or shared. Do you want to allow location access now?';
   const englishMapServiceDisclosure =
-      'Noodle Gallery collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Location services must be enabled before Noodle Gallery can access your location. Your location is not stored, sent to your server or shared. Do you want to open location settings now?';
+      'PoolNoodle collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Location services must be enabled before PoolNoodle can access your location. Your location is not stored, sent to your server or shared. Do you want to open location settings now?';
   // The wording Google Play's review asks for: what is collected, for which feature, and, for background
   // location, that it continues "even when the app is closed or not in use". Play review rejected the earlier wording (2026-04, 2026-12).
   const englishForegroundDisclosure =
-      'Noodle Gallery collects location data to enable automatic server switching. Android gives apps the name of your Wi-Fi network only with location access, and Noodle Gallery uses that name to connect to your server\'s local address when you are on the Wi-Fi network you set up. If you also allow background location, this continues even when the app is closed or not in use. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
+      'PoolNoodle collects location data to enable automatic server switching. Android gives apps the name of your Wi-Fi network only with location access, and PoolNoodle uses that name to connect to your server\'s local address when you are on the Wi-Fi network you set up. If you also allow background location, this continues even when the app is closed or not in use. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
   const englishBackgroundDisclosure =
-      'Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use, for example while your photos back up in the background. It reads only the name of your Wi-Fi network, to choose your server\'s local address. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
+      'PoolNoodle collects location data to enable automatic server switching even when the app is closed or not in use, for example while your photos back up in the background. It reads only the name of your Wi-Fi network, to choose your server\'s local address. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
 
   Map<String, dynamic> loadTranslations(String path) {
     final file = File(path);
@@ -33,7 +33,7 @@ void main() {
       source.endsWith('/en.json') || source.contains('overrides-en.json') || source.startsWith('CodegenLoader.en');
 
   void expectBranding(String source, String content) {
-    expect(content, contains('Noodle Gallery'), reason: source);
+    expect(content, contains('PoolNoodle'), reason: source);
     expect(content, isNot(contains('Immich')), reason: source);
   }
 
@@ -63,7 +63,7 @@ void main() {
     if (translations case {'location_permission_content': final String foreground}) {
       expectBranding(source, foreground);
       if (isEnglishSource(source)) {
-        expect(foreground, startsWith('Noodle Gallery collects location data to enable automatic server switching'), reason: source);
+        expect(foreground, startsWith('PoolNoodle collects location data to enable automatic server switching'), reason: source);
         expect(foreground, contains('Wi-Fi network'), reason: source);
         expect(foreground, contains('even when the app is closed or not in use'), reason: source);
         expect(foreground, contains('saved only on this device'), reason: source);
@@ -79,7 +79,7 @@ void main() {
         expect(
           background,
           startsWith(
-            'Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use',
+            'PoolNoodle collects location data to enable automatic server switching even when the app is closed or not in use',
           ),
           reason: source,
         );

@@ -53,7 +53,7 @@ struct AppBase: Sendable {
 
   static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
   static let version = info("CFBundleShortVersionString") ?? "0"
-  static let name = info("CFBundleDisplayName") ?? "Gallery"
+  static let name = info("CFBundleDisplayName") ?? "PoolNoodle"
   /// The Gallery version this app speaks.
   static let speaks = info("GalleryVersion").flatMap { ServerVersion($0) } ?? ServerVersion(0, 0, 0)
   /// And the Immich it is based on, which a stock server is compared with.

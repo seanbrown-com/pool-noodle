@@ -3924,6 +3924,8 @@ export type SmartSearchDto = {
     libraryView?: LibraryView;
     /** Filter by camera make */
     make?: string | null;
+    /** Narrow structured smart search by cosine distance. Omit or use 0 for the usual ranking. */
+    maxDistance?: number;
     /** Filter by camera model */
     model?: string | null;
     /** Filter by OCR text content */

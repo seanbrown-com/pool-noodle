@@ -16,8 +16,8 @@ GROUP_ID_gallery = group.de.opennoodle.gallery.share
 
 // The Flutter app's name (branding/config.json name).
 DISPLAY_NAME = $(DISPLAY_NAME_$(GALLERY_IDENTITY))
-DISPLAY_NAME_preview = Gallery Preview
-DISPLAY_NAME_gallery = Noodle Gallery
+DISPLAY_NAME_preview = PoolNoodle Preview
+DISPLAY_NAME_gallery = PoolNoodle
 
 // The schemes the app answers: the preview only its own, so it never takes a link from the Flutter app
 // installed beside it; the real app the two the Flutter app registered (branding/config.json mobile.deep_link_scheme, and

@@ -79,6 +79,9 @@
 </script>
 
 <UserPageLayout title={data.meta.title}>
+  <a class="mx-4 mb-5 inline-flex rounded-full bg-primary px-5 py-2 font-medium text-white" href={Route.homeVideos()}>
+    {$t('home_videos')}
+  </a>
   {#if hasPeople}
     <div class="mt-2 mb-6 px-2 md:px-4">
       <div class="flex justify-between">

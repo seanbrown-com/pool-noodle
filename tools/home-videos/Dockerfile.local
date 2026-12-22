@@ -1,0 +1,42 @@
+# Reuse the release's native libraries, plugins, CLI and runtime dependencies.
+# Keep this digest and local.yaml's ML image aligned with the checkout's base tag.
+FROM ghcr.io/open-noodle/gallery-server:v6.0.0-rc.0@sha256:fb37016b893180980706f435152e6032dfc9ac70286451da2c13b50b22f3aab1 AS runtime
+FROM runtime AS native
+RUN cp -L /usr/src/app/server/node_modules/@immich/native-core/dist/index.d.ts /tmp/native.d.ts
+
+FROM node:26-bookworm-slim AS builder
+WORKDIR /app
+ENV CI=1 SHARP_IGNORE_GLOBAL_LIBVIPS=true
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates jq imagemagick \
+  && rm -rf /var/lib/apt/lists/*
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
+COPY patches ./patches/
+COPY packages/sdk/package.json ./packages/sdk/
+COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
+COPY native/crates/native_core_node/package.json ./native/crates/native_core_node/
+COPY server/package.json ./server/
+COPY web/package.json ./web/
+RUN --mount=type=cache,id=poolnoodle-pnpm,target=/store \
+  pnpm --store-dir /store --filter @immich/sdk --filter @immich/plugin-sdk --filter immich --filter immich-web \
+  install --frozen-lockfile --ignore-scripts
+
+COPY . .
+RUN mkdir -p design docs/static/img mobile/assets \
+  && FORK_VERSION=v6.0.0-rc.0 bash branding/scripts/apply-branding.sh \
+  && bash branding/scripts/verify-branding.sh
+# The frozen install above is complete. Branding changes version fields and
+# would make each build try another install without the BuildKit store mount.
+RUN sed -i 's/^verifyDepsBeforeRun: install$/verifyDepsBeforeRun: false/' pnpm-workspace.yaml
+RUN pnpm --filter @immich/sdk build && pnpm --filter @immich/plugin-sdk build
+COPY --from=native /tmp/native.d.ts ./native/crates/native_core_node/dist/index.d.ts
+ENV NODE_OPTIONS=--max-old-space-size=4096
+RUN pnpm --filter immich build
+RUN pnpm --filter immich-web build
+
+FROM runtime
+# Replace both trees to avoid stale web chunks and migrations from the base.
+RUN rm -rf /build/www /usr/src/app/server/dist
+COPY --from=builder /app/server/dist /usr/src/app/server/dist
+COPY --from=builder /app/server/package.json /usr/src/app/server/package.json
+COPY --from=builder /app/web/build /build/www

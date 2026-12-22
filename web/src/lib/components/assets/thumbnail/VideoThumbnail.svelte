@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cleanClass } from '#lib';
+  import { thumbnailSource } from '#lib/gallery/home-videos/media.ts';
   import { Icon, LoadingSpinner } from '@immich/ui';
   import { mdiAlertCircleOutline, mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
   import { Duration } from 'luxon';
@@ -70,7 +71,7 @@
     muted
     autoplay
     loop
-    src={url}
+    {@attach thumbnailSource(url)}
     onplay={() => {
       loading = false;
       error = false;

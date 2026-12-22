@@ -2,25 +2,35 @@ import SwiftUI
 
 #if canImport(UIKit)
   import UIKit
+#endif
 
-  /// The Gallery mark (branding/assets/logo-mark.svg), the same in light and dark. It stands at the top left of every tab's
-  /// first page: in the Photos tab's title at its very top, in the bar of the others.
+/// Share the same icon across the sign-in screen and tab headers.
+public struct PoolNoodleIcon: View {
+  public init() {}
+
+  public var body: some View {
+    #if canImport(UIKit)
+      if let url = Bundle.module.url(forResource: "logo-mark", withExtension: "png", subdirectory: "Logo"),
+        let image = UIImage(contentsOfFile: url.path) {
+        Image(uiImage: image).resizable().scaledToFit()
+      }
+    #else
+      Image("Logo/logo-mark.png", bundle: .module).resizable().scaledToFit()
+    #endif
+  }
+}
+
+#if canImport(UIKit)
   public struct GalleryLogo: View {
-    /// One size wherever it stands, whatever room it is offered: a toolbar offers little, and drew it tiny.
     public static let side = 32.0
 
     public init() {}
 
     public var body: some View {
-      Group {
-        if let url = Bundle.module.url(forResource: "logo-mark", withExtension: "png", subdirectory: "Logo"),
-          let image = UIImage(contentsOfFile: url.path) {
-          Image(uiImage: image).resizable().scaledToFit()
-        }
-      }
-      .frame(width: Self.side, height: Self.side)
-      .fixedSize()
-      .accessibilityLabel("Gallery")
+      PoolNoodleIcon()
+        .frame(width: Self.side, height: Self.side)
+        .fixedSize()
+        .accessibilityLabel("PoolNoodle")
     }
   }
 

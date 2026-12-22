@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.VideoCue
+import de.opennoodle.gallery.core.api.VideoHeading
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -42,6 +44,10 @@ import kotlin.math.sin
  * none of it is synced, so all of it needs the server, except what the image loader kept (depth maps, previews, moments' pictures).
  */
 interface ViewerExtras {
+  suspend fun videoHeading(id: RemoteId): VideoHeading? = null
+
+  suspend fun captions(id: RemoteId): List<VideoCue> = emptyList()
+
   /** This phone draws scenes (Android 13 and later) and the server has them on. Stock Immich and older Gallery have none. */
   fun hasSpatial(): Boolean
 

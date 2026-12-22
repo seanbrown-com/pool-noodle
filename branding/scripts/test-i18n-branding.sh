@@ -98,11 +98,11 @@ branded_at() { # <lang> <dotpath> <description>  — present, carries $NAME, no 
 KEY="purchase_button_buy_immich"
 
 echo "English override applied:"
-eq en "$KEY" "Support Noodle Gallery" 'en buy button is the branded English override'
+eq en "$KEY" "Support $NAME" 'en buy button is the branded English override'
 
 echo "Per-locale branded translations applied (de, fr):"
-eq de "$KEY" "Noodle Gallery unterstützen" 'de buy button is branded German (issue #703 screenshot)'
-eq fr "$KEY" "Soutenir Noodle Gallery" 'fr buy button is branded French'
+eq de "$KEY" "$NAME unterstützen" 'de buy button is branded German (issue #703 screenshot)'
+eq fr "$KEY" "Soutenir $NAME" 'fr buy button is branded French'
 eq de purchase_panel_info_2 "$(jq -r '.purchase_panel_info_2' "$REPO/branding/i18n/overrides-de.json")" 'de purchase panel is branded German'
 
 # Issue #844: these used to be DELETED so the locale fell back to branded
@@ -206,7 +206,7 @@ fi
 # blind to it — the string contains no upstream name. Same shape for
 # version_announcement_closing, which signs the release note "Your friend, Alex".
 echo "English-variant locales carry the fork's English wording (en_GB):"
-eq en_GB "$KEY" "Support Noodle Gallery" 'en_GB buy button is the branded English CTA, not "Buy"'
+eq en_GB "$KEY" "Support $NAME" 'en_GB buy button is the branded English CTA, not "Buy"'
 eq en_GB version_announcement_closing "Your friend, Pierre" "en_GB release sign-off names the fork author, not upstream's"
 
 # The sign-off names a person, so the brand swap cannot reach it and every scan
@@ -360,11 +360,11 @@ FORK_VOICE_KEYS=(
 # exception — the fork edited i18n/en.json in place (commit 4adfd17eafb) so source
 # and override already agree, and no derivation can see it.
 echo "FORK_VOICE_KEYS covers every override that changed the meaning:"
-derived=$(jq -n --slurpfile s "$SRC/en.json" --slurpfile o "$REPO/branding/i18n/overrides-en.json" -r '
+derived=$(jq -n --arg name "$NAME" --slurpfile s "$SRC/en.json" --slurpfile o "$REPO/branding/i18n/overrides-en.json" -r '
   [$o[0] | paths(scalars)] as $ps
   | [ $ps[] | . as $p | ($s[0] | getpath($p)) as $u | ($o[0] | getpath($p)) as $f
       | select($u != null and ($u | type) == "string")
-      | select(($u | split("Immich") | join("Noodle Gallery")) != $f)
+      | select(($u | split("Immich") | join($name)) != $f)
       | ($p | join(".")) ] | .[]')
 missing_from_list=0
 while IFS= read -r d; do

@@ -17,7 +17,7 @@ import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
-import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
+import { buildSearchSmartQueries, withinSearchDistance } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -779,7 +779,7 @@ export class SearchRepository {
   @GenerateSql(...searchSmartV3Examples)
   searchSmartV3(
     pagination: CursorPaginationOptions<SmartCursor>,
-    options: Omit<AssetSearchBuilderV3Options, 'order'> & { embedding: string },
+    options: Omit<AssetSearchBuilderV3Options, 'order'> & Pick<SearchEmbeddingOptions, 'embedding' | 'maxDistance'>,
     scope: AssetSearchScope,
   ) {
     const { cursor } = pagination;
@@ -798,7 +798,7 @@ export class SearchRepository {
         .orderBy(distance)
         .limit(pagination.take + 1)
         .execute();
-      return paginationHelper(items, pagination.take);
+      return paginationHelper(withinSearchDistance(items, options.maxDistance), pagination.take);
     });
   }
 

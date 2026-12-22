@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { Theme, themeManager } from '@immich/ui';
-
   type Props = {
     variant?: 'icon' | 'inline' | 'stacked';
     size?: 'tiny' | 'small' | 'medium' | 'large' | 'giant';
@@ -8,7 +6,7 @@
     class?: string;
   };
 
-  const { variant = 'icon', size = 'medium', transparent = false, class: className }: Props = $props();
+  const { variant = 'icon', size = 'medium', class: className }: Props = $props();
 
   const sizeClasses: Record<string, string> = {
     tiny: 'h-8',
@@ -18,30 +16,19 @@
     giant: 'h-24',
   };
 
-  const variantClasses: Record<string, string> = {
-    icon: 'aspect-square',
-    inline: '',
-    stacked: '',
-  };
-
-  const src = $derived.by(() => {
-    switch (variant) {
-      case 'stacked': {
-        return themeManager.value === Theme.Light ? '/gallery-logo-stacked.svg' : '/gallery-logo-stacked-dark.svg';
-      }
-      case 'inline': {
-        return themeManager.value === Theme.Light ? '/gallery-logo-inline-light.svg' : '/gallery-logo-inline-dark.svg';
-      }
-      default: {
-        if (transparent) {
-          return themeManager.value === Theme.Light ? '/gallery-loader.svg' : '/gallery-loader-dark.svg';
-        }
-        return themeManager.value === Theme.Light ? '/gallery-logo-mark.svg' : '/gallery-logo-mark-dark.svg';
-      }
-    }
-  });
-
-  const classes = $derived([sizeClasses[size], variantClasses[variant], className].filter(Boolean).join(' '));
+  const name = 'PoolNoodle';
+  const src = '/poolnoodle.png';
+  const classes = $derived([sizeClasses[size], className].filter(Boolean).join(' '));
 </script>
 
-<img {src} class={classes} alt="Gallery logo" />
+{#if variant === 'icon'}
+  <img {src} class="aspect-square {classes}" alt="{name} logo" />
+{:else}
+  <span
+    class="inline-flex items-center justify-center gap-2 align-middle font-bold tracking-tight text-immich-primary dark:text-immich-dark-primary {classes}"
+    class:flex-col={variant === 'stacked'}
+  >
+    <img {src} class="aspect-square min-h-0 h-full" alt="" />
+    <span dir="ltr" class="text-xl leading-none whitespace-nowrap">{name}</span>
+  </span>
+{/if}

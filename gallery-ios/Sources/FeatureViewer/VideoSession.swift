@@ -62,6 +62,9 @@ public enum ViewerSound: Equatable, Sendable {
 
 /// One video while it is the photo in front. The Flutter app's rules (`video_player_provider.dart`).
 @MainActor @Observable public final class VideoSession {
+  public var heading: VideoHeading?
+  public var captions: [VideoCue] = []
+  public var captionsEnabled = false
   public enum Status: Equatable, Sendable { case loading, paused, playing, buffering, completed, failed }
 
   public private(set) var status = Status.loading

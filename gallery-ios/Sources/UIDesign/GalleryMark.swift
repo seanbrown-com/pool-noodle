@@ -104,6 +104,7 @@ public struct SwirlingMark: View, Animatable {
 
   public var body: some View {
     let p = min(1, max(0, shown))
+    let reveal = min(1, max(0, (p - 0.6) / 0.4))
     ZStack {
       ForEach(0..<GalleryMarkPetal.count, id: \.self) { i in
         // Each petal goes a little after the one before it, and all are gone at 0.
@@ -112,8 +113,9 @@ public struct SwirlingMark: View, Animatable {
         GalleryMarkPetal(i).fill(GalleryMarkPetal.colors[i])
           .scaleEffect(turns ? 0.05 + 0.95 * eased : 1)
           .rotationEffect(.degrees(turns ? (1 - eased) * (140 + Double(i) * 25) : 0))
-          .opacity(turns ? min(1, eased * 2.2) : eased)
+          .opacity((1 - reveal) * (turns ? min(1, eased * 2.2) : eased))
       }
+      PoolNoodleIcon().opacity(reveal)
     }
     .rotationEffect(.degrees(turns ? (1 - p) * 120 : 0))
     .aspectRatio(1, contentMode: .fit)

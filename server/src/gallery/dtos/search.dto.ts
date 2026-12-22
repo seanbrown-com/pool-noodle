@@ -11,6 +11,7 @@ import {
   LibraryViewSchema,
 } from 'src/enum.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
+import { GalleryClipExtension } from 'src/gallery/dtos/config.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
@@ -118,6 +119,9 @@ neither field has one (`order` here means relevance-vs-date on smart search).
 */
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
+  maxDistance: GalleryClipExtension.maxDistance
+    .optional()
+    .describe('Narrow structured smart search by cosine distance. Omit or use 0 for the usual ranking.'),
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),

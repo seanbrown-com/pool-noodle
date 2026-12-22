@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 
 /** Material's icons the viewer draws, and no others. */
 internal object ViewerIcons {
+  val Captions = icon("M2 3H22V21H2ZM4 5V19H20V5ZM11 8V10H7V14H11V16H5V8ZM19 8V10H15V14H19V16H13V8Z")
   val Share = icon(
     "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3" +
       "s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81" +

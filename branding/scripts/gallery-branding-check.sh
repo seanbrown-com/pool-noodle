@@ -49,6 +49,8 @@ cd "$CHECK_WORKTREE"
 echo "--- Checking branding action dependencies ---"
 ruby .github/actions/apply-branding/dependencies_test.rb
 
+bash branding/scripts/test-app-name.sh
+
 echo "--- Checking email branding transform ---"
 branding/scripts/test-email-branding.sh
 

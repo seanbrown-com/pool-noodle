@@ -126,6 +126,15 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       flyer.addSubview(i)
     }
     view.addSubview(flyer)
+    // Keep the captions visible while playback controls are hidden.
+    let line = videoControls.captionLine
+    view.addSubview(line)
+    line.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      line.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      line.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, multiplier: 0.92),
+      line.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
+    ])
     for v in [strip, stackStrip, videoControls, chrome] as [UIView] {
       v.alpha = 0
       view.addSubview(v)
@@ -649,6 +658,10 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       // The details' style: the title is the first part of their date line.
       c.title = text.day(m)
       c.subtitle = [text.time(m), f?.city].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: DetailsText.separator)
+      if shown.isVideo, !c.offline, let item = session?.heading, item.id == shown.ref.remote?.description {
+        c.title = item.title
+        c.subtitle = item.subtitle
+      }
       c.motion = shown.isMotion ? motionOn : nil
     } else {
       c.title = text.day(index.day(i))
@@ -731,6 +744,18 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       session.hold(.hidden)
     }
     let videos = services.videos
+    if row.isVideo {
+      Task { [weak self, weak session] in
+        let item = await videos.heading(row)
+        guard let self, let session, self.session === session else { return }
+        session.heading = item
+        self.update(strip: false)
+      }
+      Task { [weak session] in
+        let track = await videos.captions(row)
+        session?.captions = track
+      }
+    }
     Task { [weak session] in
       let video = await videos.video(row)
       guard let session else { return }

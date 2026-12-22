@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Theme, themeManager } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -16,15 +15,13 @@
   };
 
   let { size = 'medium', class: className }: Props = $props();
-
-  const src = $derived(themeManager.value === Theme.Light ? '/gallery-loader.svg' : '/gallery-loader-dark.svg');
 </script>
 
 <div>
   <img
     role="status"
     class={['animate-spin', sizeClasses[size], className].filter(Boolean).join(' ')}
-    {src}
+    src="/poolnoodle.png"
     alt={$t('loading')}
     data-testid="loading-spinner"
   />

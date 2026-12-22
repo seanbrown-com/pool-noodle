@@ -13,7 +13,7 @@ describe('Logo Component', () => {
     const { container } = await render(Logo);
     const img = container.querySelector('img');
     expect(img).toBeDefined();
-    expect(img?.alt).toBe('Gallery logo');
+    expect(img?.alt).toBe('PoolNoodle logo');
   });
 
   it('should render icon variant by default', async () => {
@@ -26,13 +26,15 @@ describe('Logo Component', () => {
   it('should render inline variant', async () => {
     const { container } = await render(Logo, { props: { variant: 'inline' } });
     const img = container.querySelector('img');
-    expect(img?.src).toContain('inline');
+    expect(img?.src).toContain('poolnoodle.png');
+    expect(container.textContent).toContain('PoolNoodle');
   });
 
   it('should render stacked variant', async () => {
     const { container } = await render(Logo, { props: { variant: 'stacked' } });
     const img = container.querySelector('img');
-    expect(img?.src).toContain('stacked');
+    expect(img?.src).toContain('poolnoodle.png');
+    expect(container.textContent).toContain('PoolNoodle');
   });
 
   it('should apply size classes', async () => {
@@ -41,18 +43,18 @@ describe('Logo Component', () => {
     expect(img?.className).toContain('h-16');
   });
 
-  it('should use light theme logo by default', async () => {
+  it('shows the PoolNoodle mark in the light theme', async () => {
     themeManager.setPreference(ThemePreference.Light);
     const { container } = await render(Logo, { props: { variant: 'inline' } });
     const img = container.querySelector('img');
-    expect(img?.src).toContain('light');
+    expect(img?.src).toContain('poolnoodle.png');
   });
 
-  it('should use dark theme logo when theme is dark', async () => {
+  it('shows the PoolNoodle mark in the dark theme', async () => {
     themeManager.setPreference(ThemePreference.Dark);
     const { container } = await render(Logo, { props: { variant: 'inline' } });
     const img = container.querySelector('img');
-    expect(img?.src).toContain('dark');
+    expect(img?.src).toContain('poolnoodle.png');
   });
 
   it('should support custom classes', async () => {

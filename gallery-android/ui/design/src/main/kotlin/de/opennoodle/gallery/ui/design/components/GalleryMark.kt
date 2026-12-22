@@ -1,15 +1,21 @@
 package de.opennoodle.gallery.ui.design.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.R
 
 /**
  * The Gallery mark, the same in light and dark, at the start of every tab's first page. At [shown] 1 it is whole; towards 0 it
@@ -18,7 +24,16 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun GalleryMark(modifier: Modifier = Modifier, shown: Float = 1f, turns: Boolean = true) {
-  Canvas(modifier.clearAndSetSemantics { }) { drawGalleryMark(shown, turns) }
+  val reveal = ((shown - .6f) / .4f).coerceIn(0f, 1f)
+  Box(modifier.clearAndSetSemantics { }) {
+    if (reveal < 1f) Canvas(Modifier.fillMaxSize().alpha(1f - reveal)) { drawGalleryMark(shown, turns) }
+    if (reveal > 0f) PoolNoodleIcon(Modifier.fillMaxSize().alpha(reveal))
+  }
+}
+
+@Composable
+fun PoolNoodleIcon(modifier: Modifier = Modifier) {
+  Image(painterResource(R.drawable.poolnoodle), contentDescription = null, modifier = modifier)
 }
 
 /** The mark in the middle of the draw scope, as large as it fits. */

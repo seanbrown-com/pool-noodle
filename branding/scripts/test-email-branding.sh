@@ -69,8 +69,7 @@ NOTIFY_ADMIN="server/src/services/notification-admin.service.ts"
 echo "Layout logo:"
 absent "$LAYOUT" 'immich\.app/img' 'logo no longer served from immich.app'
 absent "$LAYOUT" 'alt="Immich"' 'logo alt text rebranded'
-present "$LAYOUT" "${EMAIL_ASSET_BASE_URL}/immich-logo-inline-light.png" 'logo points to Gallery asset host'
-present "$LAYOUT" "alt=\"${NAME}\"" 'logo alt text is Noodle Gallery'
+present "$LAYOUT" ">${NAME}</Text>" 'header shows the app name without remote images'
 
 echo "Footer store badges + credit:"
 absent "$FOOTER" 'immich\.app' 'no immich.app badge/credit URLs remain'

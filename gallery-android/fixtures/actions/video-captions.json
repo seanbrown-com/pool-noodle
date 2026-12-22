@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "suite": "video-captions",
+  "heading": { "id": "123", "title": "First swim", "name": "IMG_0420.MOV", "date": "2019-07-04" },
+  "subtitle": "(IMG_0420.MOV) 2019-07-04",
+  "cues": [
+    { "startMs": 300, "endMs": 800, "text": "One & two" },
+    { "startMs": 900, "endMs": 1200, "text": "Zoë" }
+  ],
+  "positions": [0, 300, 799, 800, 895, 900, 1200, 500],
+  "expected": [null, "One & two", "One & two", null, null, "Zoë", null, "One & two"]
+}

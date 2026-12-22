@@ -345,8 +345,7 @@ fi
 
 info_plist="$REPO_ROOT/mobile/ios/Runner/Info.plist"
 if [[ -f "$info_plist" ]]; then
-  # The branded scheme must sit on the line after the legacy one: CFBundleName also reads
-  # <string>${NAME_SLUG}</string>, which can equal the scheme. Indentation is not checked.
+  # The branded scheme must sit on the line after the legacy one.
   if ! grep -qE '^[[:space:]]*<string>immich</string>$' "$info_plist"; then
     echo "  FAIL: Info.plist missing <string>immich</string> in CFBundleURLSchemes (legacy scheme must remain)"
     EXIT_CODE=1

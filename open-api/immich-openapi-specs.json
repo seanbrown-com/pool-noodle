@@ -48182,6 +48182,13 @@
             ],
             "x-immich-state": "Deprecated"
           },
+          "maxDistance": {
+            "description": "Narrow structured smart search by cosine distance. Omit or use 0 for the usual ranking.",
+            "format": "double",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "number"
+          },
           "model": {
             "deprecated": true,
             "description": "Filter by camera model",

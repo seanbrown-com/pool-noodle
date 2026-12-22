@@ -1895,7 +1895,7 @@ describe('prefix scoping — scoped rendering', () => {
     await render(GlobalSearch, { props: { manager } });
     const input = document.querySelector('input[role="combobox"], input[type="text"]') as HTMLInputElement | null;
     expect(input).not.toBeNull();
-    expect(input?.placeholder).toMatch(/^(cmdk_placeholder|Search Gallery|Search\.\.\.)$/);
+    expect(input?.placeholder).toMatch(/^(cmdk_placeholder|Search PoolNoodle|Search\.\.\.)$/);
   });
 
   it('scope all with mlHealthy=false shows ML banner', async () => {

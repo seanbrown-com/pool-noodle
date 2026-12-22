@@ -87,6 +87,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.launch
+import de.opennoodle.gallery.core.api.VideoHeading
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -245,8 +246,16 @@ private fun TopBar(
       RoundButton(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.back), "viewer-back", tint = OnPhoto.content, onClick = onBack)
       Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { heading() }) {
         val (day, time) = whenTaken(photo)
-        Text(day, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(time, color = OnPhoto.content.copy(.78f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        val videoId = photo.ref.remote?.takeIf { online && !context.isInLockedFolder && photo.isVideo() && !photo.isEdited }
+        var heading by remember(videoId, stage) { mutableStateOf<VideoHeading?>(null) }
+        LaunchedEffect(videoId, stage) {
+          if (videoId != null) {
+            heading = orNull { stage.extras.videoHeading(videoId) }
+              ?.takeIf { it.id == videoId.toString() && it.title.isNotBlank() }
+          }
+        }
+        Text(heading?.title ?: day, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(heading?.subtitle ?: time, color = OnPhoto.content.copy(.78f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
       if (!online) Note(tr(S.offline), small = true)
       // In the locked folder only the menu, and nothing while somebody else has the phone.

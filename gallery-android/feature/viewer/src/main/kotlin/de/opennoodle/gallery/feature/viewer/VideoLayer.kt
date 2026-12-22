@@ -4,6 +4,7 @@ import android.graphics.RectF
 import android.view.TextureView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,7 +52,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.VideoCue
 import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.core.api.captionAt
+import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
@@ -71,6 +76,8 @@ internal class Player {
   var duration by mutableLongStateOf(0L)
   var muted by mutableStateOf(false)
   var ended by mutableStateOf(false)
+  var captionsOn by mutableStateOf(false)
+  var cues by mutableStateOf(emptyList<VideoCue>())
 
   /** Seeking or details hold it; letting go plays on if it played. */
   var held by mutableStateOf(false)
@@ -146,15 +153,27 @@ internal fun VideoLayer(
   val seen = remember(clip) { Animatable(0f) }
   DisposableEffect(clip) {
     player.clip = clip
+    player.cues = emptyList()
     player.ended = false
     onDispose {
       if (player.clip === clip) {
         player.clip = null
+        player.cues = emptyList()
         player.playing = false
         player.isStarted = false
       }
       clip.release()
     }
+  }
+  LaunchedEffect(clip, online) {
+    val id = photo.ref.remote ?: return@LaunchedEffect
+    if (!online || !isFilm || photo.isEdited || player.cues.isNotEmpty()) return@LaunchedEffect
+    val cues = try {
+      stage.extras.captions(id)
+    } catch (_: AppException) {
+      emptyList()
+    }
+    if (player.clip === clip) player.cues = cues
   }
   LaunchedEffect(clip, view.value) {
     val into = view.value ?: return@LaunchedEffect
@@ -241,6 +260,20 @@ internal fun VideoLayer(
         .graphicsLayer { alpha = if (m.drag.value != Offset.Zero || m.info.value > 0f) 0f else seen.value },
     )
   }
+  if (shown && player.captionsOn) {
+    player.cues.captionAt(player.position)?.let { line ->
+      Box(
+        Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }
+          .requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }),
+        contentAlignment = Alignment.BottomCenter,
+      ) {
+        Text(
+          line, Modifier.padding(horizontal = 12.dp, vertical = 28.dp).background(Color.Black.copy(.8f)).padding(6.dp),
+          color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
+        )
+      }
+    }
+  }
   // Beside the video, not in its box: a box coming or going must leave the video's view as it is.
   Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
     FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }))
@@ -296,6 +329,12 @@ internal fun VideoControls(player: Player) {
       drawCircle(Color.White, if (seeking) 9.dp.toPx() else 7.dp.toPx(), Offset(x, y))
     }
     Text(time(player.duration), color = OnPhoto.content.copy(.8f), style = MaterialTheme.typography.bodySmall)
+    if (player.cues.isNotEmpty()) {
+      val action = if (player.captionsOn) S.media_chrome_disable_captions else S.media_chrome_enable_captions
+      RoundButton(ViewerIcons.Captions, tr(action), "viewer-captions", tint = OnPhoto.content.copy(if (player.captionsOn) 1f else .6f)) {
+        player.captionsOn = !player.captionsOn
+      }
+    }
     RoundButton(if (player.muted) ViewerIcons.Muted else ViewerIcons.Sound, tr(if (player.muted) S.media_chrome_unmute else S.media_chrome_mute), "viewer-sound", tint = OnPhoto.content) {
       player.mute(!player.muted)
     }

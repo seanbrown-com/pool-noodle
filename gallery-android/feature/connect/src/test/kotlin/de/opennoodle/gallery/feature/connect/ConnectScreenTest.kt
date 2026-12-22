@@ -68,7 +68,7 @@ internal fun login(
 internal fun state(step: Step = Step.Address, busy: Busy? = null, problem: Problem? = null, question: Question? = null, email: String = "", changed: Boolean = false) =
   ConnectState(SERVER, email, step, busy, problem, question, changed)
 
-internal val frame = ConnectFrame("Noodle Gallery", "0.1.0")
+internal val frame = ConnectFrame("PoolNoodle", "0.1.0")
 
 /** Every state of signing in. */
 internal val States: Map<String, Pair<ConnectFrame, ConnectState>> = buildMap {

@@ -35,6 +35,8 @@ import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.SpaceOperation
+import de.opennoodle.gallery.core.api.VideoCue
+import de.opennoodle.gallery.core.api.VideoHeading
 import de.opennoodle.gallery.core.api.ViewedAlbum
 import de.opennoodle.gallery.core.api.ViewedSpace
 import de.opennoodle.gallery.core.api.albumAccess
@@ -427,6 +429,12 @@ private class AppViewerExtras(private val core: AppCore) : ViewerExtras {
   private val session get() = (core.sessions.state.value as? SessionState.Active)?.session
 
   private fun caller(): ApiCaller = ApiCaller(core.connection.transport(session ?: throw AppException(AppError.Unauthorized)))
+
+  override suspend fun videoHeading(id: RemoteId): VideoHeading =
+    caller().fetch("GET", listOf("home-videos", id.toString(), "title"))
+
+  override suspend fun captions(id: RemoteId): List<VideoCue> =
+    caller().fetch("GET", listOf("home-videos", id.toString(), "cues"))
 
   /** Whether the server of this account lists moments, once it was found out. */
   private var listsMoments: Pair<String, Boolean>? = null

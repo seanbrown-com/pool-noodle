@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import de.opennoodle.gallery.ui.design.theme.Brand
 
 /**
- * The logo petal by petal (app/src/main/res/drawable/logo.xml), so what draws it can move each one. In a [SIZE] by [SIZE] box;
- * the petals come from below, the left, the top, the upper right and the right.
+ * The legacy flower has independently movable petals in a [SIZE] by [SIZE] box.
+ * They come from below, the left, the top, the upper right and the right.
  */
 object Logo {
   const val SIZE = 35f

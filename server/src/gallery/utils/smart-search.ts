@@ -14,6 +14,19 @@ export function isActiveDistanceThreshold(maxDistance: number | undefined): bool
   return (maxDistance ?? 0) > 0 && (maxDistance ?? 0) < 2;
 }
 
+/** Only scoped requests opt in. A preset cannot relax a stricter server limit. */
+export function requestedSearchDistance(requested: number | undefined, configured: number): number | undefined {
+  if (!isActiveDistanceThreshold(requested)) {
+    return;
+  }
+  return isActiveDistanceThreshold(configured) ? Math.min(requested!, configured) : requested;
+}
+
+/** The vector query already returns nearest first. Trim its bounded page, including the extra cursor row. */
+export function withinSearchDistance<T extends { distance: number }>(rows: T[], maxDistance?: number): T[] {
+  return maxDistance === undefined ? rows : rows.filter(({ distance }) => distance <= maxDistance);
+}
+
 export function buildSearchSmartQueries(
   kysely: Kysely<DB>,
   pagination: SearchPaginationOptions,

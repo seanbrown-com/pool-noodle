@@ -47,11 +47,9 @@ describe('LoadingSpinner Component', () => {
     expect(img?.className).toContain('custom-spinner');
   });
 
-  it('should load gallery loader SVG', async () => {
+  it('uses the PoolNoodle icon while loading', async () => {
     const { container } = await render(LoadingSpinner);
     const img = container.querySelector('[data-testid="loading-spinner"]');
-    // LoadingSpinner is theme-aware and swaps between gallery-loader.svg and
-    // gallery-loader-dark.svg based on @immich/ui theme. Assert the shared prefix.
-    expect(img?.getAttribute('src')).toMatch(/gallery-loader(-dark)?\.svg/);
+    expect(img?.getAttribute('src')).toBe('/poolnoodle.png');
   });
 });

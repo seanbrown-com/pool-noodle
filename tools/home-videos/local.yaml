@@ -1,0 +1,167 @@
+# Standalone local test deployment. No host install or docker/.env.
+name: poolnoodle-local
+
+x-library: &library
+  type: bind
+  source: ${POOLNOODLE_MEDIA_PATH:-./samples}
+  target: /mnt/home-videos
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  db-password:
+    image: busybox:1.37
+    network_mode: none
+    volumes:
+      - credentials:/private
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -s /private/db-password ]; then
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > /private/password.new
+          test "$(wc -c < /private/password.new)" -eq 64
+          mv /private/password.new /private/db-password
+        fi
+
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:863f1c5e9c787db7f8f3e3317eec2207d64d56e4798ef66b5cc7462f11e5cef4
+    environment:
+      POSTGRES_PASSWORD_FILE: /private/db-password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    depends_on:
+      db-password:
+        condition: service_completed_successfully
+    volumes:
+      - credentials:/private:ro
+      - postgres:/var/lib/postgresql
+    shm_size: 128mb
+
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    healthcheck:
+      test: redis-cli ping | grep -q PONG
+      interval: 5s
+    volumes:
+      - redis:/data
+
+  immich-machine-learning:
+    image: ghcr.io/open-noodle/gallery-ml:v6.0.0-rc.0@sha256:2b35959ec9b020bf8c802787c12dc53a4ec1b63071e93d853b1ea2bd376cb8c3
+    environment:
+      # Loading the model on the first search can exceed the server's 15-second limit.
+      MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: ViT-B-16-SigLIP2__webli
+    volumes:
+      - models:/cache
+
+  immich-server:
+    build:
+      context: ../..
+      dockerfile: tools/home-videos/Dockerfile.local
+    environment:
+      DB_PASSWORD_FILE: /private/db-password
+      DB_USERNAME: postgres
+      DB_DATABASE_NAME: immich
+    volumes:
+      - credentials:/private:ro
+      - uploads:/data
+      - cache:/cache
+      - *library
+    healthcheck:
+      start_period: 3m
+      interval: 10s
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  home-video-api:
+    build:
+      context: .
+      target: api
+    environment:
+      GALLERY_URL: http://immich-server:2283
+    volumes:
+      - video-index:/index:ro
+
+  home-video-indexer:
+    profiles: [index]
+    build:
+      context: .
+      target: indexer
+    environment:
+      GALLERY_URL: http://immich-server:2283
+      VIDEO_LIBRARY_ROOT: /mnt/home-videos
+    volumes:
+      - *library
+      - video-index:/index
+      - speech-models:/models
+
+  home-video-titler:
+    build:
+      context: .
+      target: indexer
+    entrypoint: ["python", "titler.py"]
+    restart: unless-stopped
+    cpu_shares: 96
+    cpus: 1.0
+    mem_limit: 1600m
+    environment:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - video-index:/index
+      - speech-models:/models
+
+  home-video-refiner:
+    build:
+      context: .
+      target: indexer
+    entrypoint: ["python", "refine.py"]
+    restart: unless-stopped
+    cpu_shares: 64
+    cpus: 1.0
+    mem_limit: 3200m
+    environment:
+      VIDEO_LIBRARY_ROOT: /mnt/home-videos
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - *library
+      - video-index:/index
+      - speech-models:/models
+
+  home-video-gateway:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:2284:2284"
+    configs:
+      - source: gateway
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      - immich-server
+      - home-video-api
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2284/api/server/ping"]
+      interval: 5s
+      timeout: 3s
+      start_period: 3m
+
+configs:
+  gateway:
+    file: ./Caddyfile
+
+volumes:
+  credentials:
+  postgres:
+  redis:
+  uploads:
+  cache:
+  models:
+  video-index:
+  speech-models:

@@ -42,6 +42,13 @@ public struct PlayableVideo: Sendable {
 public protocol ViewerVideos: Sendable {
   /// Nil when there is nothing to play.
   func video(_ row: ViewerRow) async -> PlayableVideo?
+  func heading(_ row: ViewerRow) async -> VideoHeading?
+  func captions(_ row: ViewerRow) async -> [VideoCue]
+}
+
+extension ViewerVideos {
+  public func heading(_ row: ViewerRow) async -> VideoHeading? { nil }
+  public func captions(_ row: ViewerRow) async -> [VideoCue] { [] }
 }
 
 /// The photo library's videos. `row` is a video, or a photo with a moving part.
@@ -68,6 +75,32 @@ public struct VideoLoader: ViewerVideos {
     self.offered = offered
     self.cost = cost
     self.offline = offline
+  }
+
+  private func read<T: Decodable>(_ row: ViewerRow, _ path: String, limit: Int) async -> T? {
+    guard row.isVideo, !offline(), let id = row.ref.remote, let streams else { return nil }
+    do {
+      let part = try await streams.part(["home-videos", id.description, path], from: 0, count: nil)
+      defer { part.cancel() }
+      var data = Data()
+      while let bytes = try await part.next() {
+        guard !Task.isCancelled, data.count + bytes.count <= limit else { return nil }
+        data.append(bytes)
+      }
+      return try JSONDecoder().decode(T.self, from: data)
+    } catch {
+      return nil
+    }
+  }
+
+  public func heading(_ row: ViewerRow) async -> VideoHeading? {
+    guard let item: VideoHeading = await read(row, "title", limit: 8192),
+      item.id == row.ref.remote?.description, !item.title.isEmpty else { return nil }
+    return item
+  }
+
+  public func captions(_ row: ViewerRow) async -> [VideoCue] {
+    await read(row, "cues", limit: 4 << 20) ?? []
   }
 
   public func video(_ row: ViewerRow) async -> PlayableVideo? {
