@@ -124,6 +124,7 @@ mobile/test/gallery/utils/retired_store_keys_test.dart,e460ce067cf7,database,6,n
 mobile/test/gallery/video/captions_test.dart,a9d6e2f2da50,pure,15,fixture,,kotlin_test: CaptionTimelineTest
 mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,ported,,"DataSaverTest, ServerFactsTest"
 mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,ported,,DataSaverTest (paths); SessionClips in the app
+mobile/test/gallery/video/home_videos_button_test.dart,cce818c05dc9,pure,15,ported,,kotlin_test: HomeVideosUrlTest
 mobile/test/gallery/video_faces/video_moments_test.dart,9821e742cf81,database,38,ported,,"kotlin_test: MomentsTest, ExtrasContractTest, SpatialChoicesTest, ExtrasScreenTest, ImageRequestTest"
 mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,ported,,"kotlin_test: ConnectModelTest, SignInTest"
 mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,changed,Library leads with the one of Albums and Spaces the dock does not show and has no trailing card; a tablet shows both in its bar and neither in Library,"kotlin_test: LibraryOrderTest, LibraryPageTest"

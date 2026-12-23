@@ -97,6 +97,7 @@ class LibrarySlots(
   val memories: LibraryShelf? = null,
   val rows: List<LibraryRows> = emptyList(),
   val pins: List<PinFaces> = emptyList(),
+  val homeVideos: LibraryShelf? = null,
 )
 
 /** The Library tab: shelves under a pinned row. */
@@ -120,6 +121,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       item("top") { Spacer(Modifier.height(host.room.top)) }
       item("pinned") { Column(Modifier.widthIn(max = MOST_WIDE)) { PinnedRow(model, pictures, slots.pins, host::open, wide) } }
       if (lead != null) item("lead") { Column(Modifier.widthIn(max = MOST_WIDE)) { lead.Shelf(scope) } }
+      slots.homeVideos?.let { videos -> item("home-videos") { Column(Modifier.widthIn(max = MOST_WIDE)) { videos.Shelf(scope) } } }
       item("quick") { Box(Modifier.widthIn(max = MOST_WIDE)) { QuickTiles(model, pictures, host::open, wide) } }
       slots.people?.let { people -> item("people") { Column(Modifier.widthIn(max = MOST_WIDE).padding(top = 18.dp)) { people.Shelf(scope) } } }
       slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }

@@ -89,14 +89,14 @@
       </intent-filter>
 
       <!-- Allow Immich to act as an image viewer -->
-      <intent-filter android:label="View in Immich">
+      <intent-filter android:label="View in PoolNoodle">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" android:mimeType="image/*" />
       </intent-filter>
 
       <!-- Allow Immich to act as a video viewer -->
-      <intent-filter android:label="View in Immich">
+      <intent-filter android:label="View in PoolNoodle">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" android:mimeType="video/*" />

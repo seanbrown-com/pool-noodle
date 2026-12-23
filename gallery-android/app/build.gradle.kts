@@ -211,6 +211,7 @@ dependencies {
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.lifecycle.viewmodel.savedstate)
   implementation(libs.media3.datasource.okhttp)
+  implementation(libs.androidx.browser)
   implementation(libs.media3.exoplayer)
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)

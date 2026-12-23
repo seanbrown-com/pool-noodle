@@ -74,6 +74,7 @@ object Registry {
   fun librarySlots(core: AppCore) = LibrarySlots(
     albums = albumsShelf(core.collections.albums, core.libraryPictures),
     spaces = spacesShelf(core.collections.spaces, core.libraryPictures),
+    homeVideos = LibraryShelf { HomeVideosOnShelf(core) },
     people = LibraryShelf { PeopleOnShelf(core, it) },
     places = LibraryShelf { PlacesOnShelf(core, it) },
     memories = LibraryShelf { MemoriesOnShelf(core, it) },

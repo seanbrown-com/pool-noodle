@@ -6,6 +6,7 @@ import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/extensions/asyncvalue_extensions.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/gallery/cleanup/widgets/library_cleanup_button.dart';
+import 'package:immich_mobile/gallery/video/home_videos_button.dart';
 import 'package:immich_mobile/gallery/widgets/library_collection_cards.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/images/local_album_thumbnail.widget.dart';
@@ -93,6 +94,7 @@ class _ActionButtonGrid extends ConsumerWidget {
                     : const SizedBox.shrink(),
               ],
             ),
+            const HomeVideosButton(),
             const LibraryCleanupButton(),
           ],
         ),

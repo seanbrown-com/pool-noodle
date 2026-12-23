@@ -126,6 +126,7 @@ enum Registry {
     ] + (hasSpaces ? [
       LibraryShelf(place: .spaces) { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
     ] : []) + [
+      LibraryShelf { AnyView(HomeVideosShelf(main: main)) },
       LibraryShelf { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) },
       LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) },
       LibraryShelf { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) },
