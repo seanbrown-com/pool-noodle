@@ -31,18 +31,23 @@ EXIT_CODE=0
 
 echo "=== Verifying branding: $NAME ==="
 
+# Keep the web shell independent of the mobile and TV identities.
+if [[ -f "$REPO_ROOT/web/static/manifest.json" ]]; then
+  if ! jq -e '.name == "Immich" and .short_name == "Immich"' "$REPO_ROOT/web/static/manifest.json" >/dev/null ||
+     ! grep -q -- '- Immich</title>' "$REPO_ROOT/web/src/routes/+layout.svelte"; then
+    echo "  FAIL: the web shell must retain the Immich identity"
+    EXIT_CODE=1
+  fi
+fi
+
 # Files where upstream name must NOT appear in user-facing positions
 check_files=(
-  "web/src/routes/+layout.svelte"
-  "web/src/app.html"
-  "web/static/manifest.json"
   "mobile/android/app/src/main/AndroidManifest.xml"
   "mobile/android/app/build.gradle"
   "docs/docusaurus.config.js"
   "open-api/immich-openapi-specs.json"
   "packages/cli/package.json"
   "web/src/lib/modals/HelpAndFeedbackModal.svelte"
-  "web/src/lib/modals/ServerAboutModal.svelte"
 )
 
 for file in "${check_files[@]}"; do

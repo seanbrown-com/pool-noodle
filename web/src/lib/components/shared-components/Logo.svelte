@@ -16,8 +16,8 @@
     giant: 'h-24',
   };
 
-  const name = 'PoolNoodle';
-  const src = '/poolnoodle.png';
+  const name = 'Immich';
+  const src = '/icon.svg';
   const classes = $derived([sizeClasses[size], className].filter(Boolean).join(' '));
 </script>
 

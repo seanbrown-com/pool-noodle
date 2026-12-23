@@ -1,5 +1,12 @@
 import { buildFilterContext, createFilterState, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
-import { dayWindow, events, isHoliday, recordedDays, type EventKind } from '#lib/gallery/home-videos/events.ts';
+import {
+  dayWindow,
+  events,
+  inSeason,
+  isHoliday,
+  recordedDays,
+  type EventKind,
+} from '#lib/gallery/home-videos/events.ts';
 import { createUrl } from '#lib/utils.ts';
 import {
   AssetOrder,
@@ -23,7 +30,11 @@ export type Movie = {
 };
 
 export type Selection = {
-  mode: 'visual' | 'speech';
+  mode: 'visual' | 'speech' | 'smart' | 'description' | 'ocr';
+  locationIds?: string[];
+  includeKeywords?: boolean;
+  recent?: { gte: string; lte: string };
+  season?: string;
   query: string;
   event?: EventKind;
   weaker?: boolean;
@@ -39,7 +50,7 @@ export type Selection = {
   ascending: boolean;
 };
 
-type Cursor = string | number | { dates?: string; visual?: string; speech?: number } | undefined;
+type Cursor = string | number | { dates?: string; visual?: string; speech?: number; keywords?: number } | undefined;
 type MoviePage = { items: Movie[]; cursor?: Cursor };
 
 export const videoDates = ({ year, day }: Selection): FilterState => ({
@@ -57,6 +68,9 @@ export const movieFilter = (selection: Selection): SearchFilter => {
     type: { eq: AssetTypeEnum.Video },
     visibility: { eq: AssetVisibility.Timeline },
     isOffline: { eq: false },
+    ...(selection.mode === 'description' && selection.query && { description: { like: selection.query } }),
+    ...(selection.mode === 'ocr' && selection.query && { ocr: { matches: selection.query } }),
+    ...(selection.recent && { takenAt: selection.recent }),
     ...(dates?.takenAfter && {
       takenAt: selection.day ? dayWindow(selection.day) : { gte: dates.takenAfter, lt: dates.takenBefore },
     }),
@@ -69,8 +83,52 @@ export const movieFilter = (selection: Selection): SearchFilter => {
 export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: AbortSignal): Promise<MoviePage> => {
   const { query, mode, ascending, tag } = selection;
   const filter = movieFilter(selection);
-  // A free-text search needs a keyword match. Only the event presets use vector ranking.
-  if (mode === 'speech' || (!selection.event && (query || tag))) {
+  if (selection.locationIds) {
+    // A map selection must never fall back to an unfiltered search, even for an empty cluster.
+    const start = typeof cursor === 'number' ? cursor : 0;
+    const batch = selection.locationIds.slice(start, start + 100);
+    if (batch.length === 0) return { items: [] };
+    filter.or = batch.map((id) => ({ id: { eq: id } }));
+    const { assets } = await searchAssets(
+      {
+        metadataSearchDto: {
+          size: batch.length,
+          filter,
+          orderBy: { field: SearchOrderField.LocalDateTime, direction: AssetOrder.Desc },
+        },
+      },
+      { signal },
+    );
+    const end = start + batch.length;
+    return {
+      items: assets.items
+        .filter((asset) => batch.includes(asset.id) && asset.type === AssetTypeEnum.Video)
+        .map((asset) => ({
+          id: asset.id,
+          name: asset.originalFileName,
+          date: asset.localDateTime.slice(0, 10),
+          duration: asset.duration,
+        })),
+      cursor: end < selection.locationIds.length ? end : undefined,
+    };
+  }
+  // Scene keywords stay exact. Semantic ranking is opt-in for Smart search and events.
+  if (selection.season) {
+    const today = new Date(selection.season);
+    const allDays = await recordedDays(signal);
+    const days = allDays.filter(({ date }) => inSeason(date, today));
+    if (days.length === 0) return { items: [] };
+    // Bound the number of OR branches by years, even for daily recordings.
+    const ranges = new Map<string, ReturnType<typeof dayWindow>>();
+    for (const { date } of days) {
+      const key = date.slice(0, 4) + (date.slice(5, 7) <= '06' ? 'a' : 'b');
+      const range = dayWindow(date);
+      const first = ranges.get(key);
+      ranges.set(key, { gte: first?.gte ?? range.gte, lt: range.lt });
+    }
+    filter.or = [...ranges.values()].map((takenAt) => ({ takenAt }));
+  }
+  if (mode === 'speech' || (mode === 'visual' && !selection.event && (query || tag))) {
     const speech = mode === 'speech';
     const response = await fetch(createUrl(speech ? '/home-videos/speech' : '/home-videos/scenes'), {
       method: 'POST',
@@ -102,6 +160,17 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
   const orderBy = { field: SearchOrderField.LocalDateTime, direction: ascending ? AssetOrder.Asc : AssetOrder.Desc };
   const next = typeof cursor === 'object' ? cursor : undefined;
   const page: MoviePage = { items: [] };
+  // Anything keeps manually tagged and indexed matches even when the visual model ranks them below its cutoff.
+  if (mode === 'smart' && selection.includeKeywords && query && (!cursor || next?.keywords)) {
+    try {
+      const matches = await fetchMovies({ ...selection, mode: 'visual' }, next?.keywords, signal);
+      page.items.push(...matches.items);
+      if (typeof matches.cursor === 'number') page.cursor = { keywords: matches.cursor };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // A server without the optional keyword index can still run smart search.
+    }
+  }
   const dateMatches = event === 'holidays' && !selection.day && !selection.year;
   const spoken = event === 'birthdays' && selection.birthdaySpeech && !selection.day && !selection.year;
   // Run independent pages for calendar, spoken and visual evidence. Never request an empty OR
@@ -147,13 +216,17 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
   }
   if (!next || next.visual) {
     const options = { size: 36, filter, cursor: typeof cursor === 'string' ? cursor : next?.visual };
-    const maxDistance = event && !selection.weaker ? events[event].distance : undefined;
-    const { assets } = event
-      ? await searchSmart({ smartSearchDto: { ...options, query, maxDistance } }, { signal })
-      : await searchAssets({ metadataSearchDto: { ...options, orderBy } }, { signal });
+    const maxDistance = event && !selection.weaker ? events[event].distance : mode === 'smart' ? 0.93 : undefined;
+    const { assets } =
+      event || mode === 'smart'
+        ? await searchSmart({ smartSearchDto: { ...options, query, maxDistance } }, { signal })
+        : await searchAssets({ metadataSearchDto: { ...options, orderBy } }, { signal });
     for (const asset of assets.items) {
       const date = asset.localDateTime.slice(0, 10);
-      if (!selection.day || date === selection.day)
+      if (
+        (!selection.day || date === selection.day) &&
+        (!selection.season || inSeason(date, new Date(selection.season)))
+      )
         page.items.push({ id: asset.id, name: asset.originalFileName, date, duration: asset.duration });
     }
     if (assets.nextCursor) {

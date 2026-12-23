@@ -144,6 +144,13 @@ export const writeMergedI18n = (outDir = mergedDir) => {
 // Vite dev server: rebuild the bundle when an overlay or upstream locale file changes, so HMR picks it up.
 export const galleryI18nVitePlugin = () => ({
   name: "gallery-i18n-overlay",
+  // Docker's locale bundle is shared with the phone apps. Only the web shell uses Immich.
+  enforce: "pre",
+  transform(source, id) {
+    if (id.endsWith(".json") && path.dirname(id) === mergedDir && source.includes("PoolNoodle")) {
+      return { code: source.replaceAll("PoolNoodle", "Immich"), map: null };
+    }
+  },
   configureServer(server) {
     const rebuild = (file) => {
       if (

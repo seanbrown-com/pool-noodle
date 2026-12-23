@@ -62,3 +62,22 @@ export function dayWindow(iso: string) {
   const hour = 3_600_000;
   return { gte: new Date(start - 14 * hour).toISOString(), lt: new Date(start + 36 * hour).toISOString() };
 }
+
+// Compare calendar days in the recording's own year. Check both adjacent years
+// so the window remains continuous across New Year. Clamp Feb 29 to Feb 28.
+export function inSeason(iso: string, today: Date) {
+  const year = Number(iso.slice(0, 4));
+  const month = today.getMonth();
+  return [year - 1, year, year + 1].some((y) => {
+    const day = Math.min(today.getDate(), new Date(Date.UTC(y, month + 1, 0)).getUTCDate());
+    return Math.abs(Date.parse(iso) - Date.UTC(y, month, day)) <= 30 * 86_400_000;
+  });
+}
+
+export function recentWindow(now: Date) {
+  const start = new Date(now);
+  start.setDate(1);
+  start.setMonth(start.getMonth() - 5);
+  start.setDate(Math.min(now.getDate(), new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()));
+  return { gte: start.toISOString(), lte: now.toISOString() };
+}

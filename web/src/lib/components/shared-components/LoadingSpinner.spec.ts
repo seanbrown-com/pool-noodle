@@ -47,9 +47,9 @@ describe('LoadingSpinner Component', () => {
     expect(img?.className).toContain('custom-spinner');
   });
 
-  it('uses the PoolNoodle icon while loading', async () => {
+  it('uses the Immich icon while loading', async () => {
     const { container } = await render(LoadingSpinner);
     const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.getAttribute('src')).toBe('/poolnoodle.png');
+    expect(img?.getAttribute('src')).toBe('/icon.svg');
   });
 });

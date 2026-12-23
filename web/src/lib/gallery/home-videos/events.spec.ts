@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dayWindow, isHoliday } from './events.ts';
+import { dayWindow, inSeason, isHoliday } from './events.ts';
 
 test('uses the actual holiday including movable Easter and US Thanksgiving', () => {
   for (const date of [
@@ -21,4 +21,11 @@ test('uses the actual holiday including movable Easter and US Thanksgiving', () 
 });
 test('covers the earliest and latest time zones for a local day', () => {
   expect(dayWindow('2024-01-01')).toEqual({ gte: '2023-12-31T10:00:00.000Z', lt: '2024-01-02T12:00:00.000Z' });
+});
+
+test('seasonal includes both boundary days over New Year and clamps leap day', () => {
+  const now = new Date(2026, 0, 1);
+  for (const date of ['2018-12-02', '2024-01-31', '2019-12-31']) expect(inSeason(date, now)).toBe(true);
+  for (const date of ['2018-12-01', '2024-02-01']) expect(inSeason(date, now)).toBe(false);
+  expect(inSeason('2019-01-29', new Date(2024, 1, 29))).toBe(true);
 });

@@ -8,14 +8,16 @@ export function moveFocus(event: KeyboardEvent, root: HTMLElement) {
     return;
   }
   const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
-  if (!vertical && active instanceof HTMLInputElement) {
+  if (active instanceof HTMLSelectElement || (!vertical && active instanceof HTMLInputElement)) {
     return;
   }
   const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
   const origin = active.getBoundingClientRect();
   let best: HTMLElement | undefined;
   let cost = Infinity;
-  for (const candidate of root.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href]')) {
+  for (const candidate of root.querySelectorAll<HTMLElement>(
+    'button:enabled, input:enabled, select:enabled, a[href]',
+  )) {
     const rect = candidate.getBoundingClientRect();
     if (!rect.width || !rect.height || candidate === active) {
       continue;

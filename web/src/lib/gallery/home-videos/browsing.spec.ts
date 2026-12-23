@@ -146,3 +146,99 @@ test('an empty album directory can open the video selection form', async ({ sett
   await expect.element(page.getByText('canoe.mov')).toBeVisible();
   expect(ribbon().elements()).toHaveLength(0);
 });
+
+test('Tonight links to video-only recent and seasonal views. Empty searches never show every video', async ({
+  api,
+  settle,
+}) => {
+  await expect.element(button('home_video_tonight')).toHaveAttribute('aria-current', 'page');
+  expect(page.getByRole('searchbox').elements()).toHaveLength(0);
+  await button('home_video_recent').click();
+  await settle();
+  const filter = api.searchAssets.calls.at(-1)?.body.filter;
+  expect(filter?.type?.eq).toBe(AssetTypeEnum.Video);
+  expect(filter?.takenAt?.gte).toBeTruthy();
+  await button('home_video_seasonal').click();
+  await expect.element(heading()).toHaveTextContent('home_video_seasonal');
+  expect(heading().element().nextElementSibling).toHaveTextContent('home_video_seasonal_range');
+  await button('search').click();
+  expect(page.getByText('canoe.mov').elements()).toHaveLength(0);
+  await expect.element(page.getByRole('searchbox')).toHaveFocus();
+  const modes = page.getByRole('combobox', { name: 'home_video_search_in' });
+  expect([...modes.element().querySelectorAll('option')].map((node) => node.textContent)).toEqual([
+    'home_video_anything',
+    'description',
+    'home_video_on_screen',
+    'home_video_spoken_word',
+  ]);
+  await userEvent.selectOptions(modes, 'speech');
+  await expect.element(page.getByRole('searchbox')).toHaveFocus();
+  await button('timeline').click();
+  await expect.element(heading()).toHaveTextContent('timeline');
+  await settle();
+  expect(heading().element().compareDocumentPosition(ribbon().element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await button('home_video_events').click();
+  const events = page.getByRole('heading', { name: 'home_video_events' });
+  await expect.element(events).toBeVisible();
+  expect(events.element().nextElementSibling).toHaveRole('navigation');
+});
+
+test('a phone can expand the icon rail, choose a view and close the menu without horizontal scrolling', async () => {
+  await page.viewport(390, 844);
+  try {
+    const menu = button('PoolNoodle');
+    await expect.element(page.getByRole('heading', { name: 'home_videos' })).not.toBeInTheDocument();
+    await expect.element(menu).toBeVisible();
+    const root = page.getByRole('main').element();
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    await menu.click();
+    await expect.element(menu).toHaveAttribute('aria-expanded', 'true');
+    await button('timeline').click();
+    await expect.element(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(heading()).toHaveTextContent('timeline');
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    await button('search').click();
+    await expect.element(page.getByRole('searchbox')).toHaveFocus();
+  } finally {
+    await page.viewport(1280, 720);
+  }
+});
+
+test('phone card menu offers Download and closes without opening the player', async ({ api, settle }) => {
+  await page.viewport(390, 844);
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    api.on({ getAssetInfo: () => ({ json: other }) });
+    await button('timeline').click();
+    await button('options · canoe.mov').click();
+    await settle();
+    const download = page.getByRole('menuitem', { name: 'download' });
+    await expect.element(download).toBeVisible();
+    await download.click();
+    await settle();
+    expect(click).toHaveBeenCalledTimes(1);
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('canoe.mov');
+    expect(new URL(link.href).pathname).toBe(`/api/assets/${other.id}/original`);
+    await expect.element(download).not.toBeInTheDocument();
+    await expect.element(button('options · canoe.mov')).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  } finally {
+    click.mockRestore();
+    await page.viewport(1280, 720);
+  }
+});
+
+test('Map stays inside Home videos and requests video markers only', async ({ api, data, settle }) => {
+  queryClient.setQueryData(getUserConfigQuery().queryKey, {
+    ...data.userConfig,
+    map: { ...data.userConfig.map, enabled: true },
+  });
+  api.on({ getFilteredMapMarkers: () => ({ json: [] }) });
+  await button('map').click();
+  await settle();
+  await expect.element(page.getByText('home_video_no_locations')).toBeVisible();
+  await expect.element(button('map')).toHaveAttribute('aria-current', 'page');
+  expect(api.getFilteredMapMarkers.calls[0].params).toMatchObject({ $type: 'VIDEO', withSharedSpaces: true });
+  expect(page.getByText('canoe.mov').elements()).toHaveLength(0);
+});

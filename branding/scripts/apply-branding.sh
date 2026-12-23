@@ -252,34 +252,8 @@ patch_i18n() {
 patch_web() {
   echo "--- Patching web branding ---"
 
-  # Page title in layout
-  sed -i "s/- Immich<\/title>/- ${NAME}<\/title>/g" \
-    "$REPO_ROOT/web/src/routes/+layout.svelte"
-
-  # Noscript fallback in app.html
-  sed -i "s/To use Immich,/To use ${NAME},/g" \
-    "$REPO_ROOT/web/src/app.html"
-
-  # manifest.json
-  local manifest="$REPO_ROOT/web/static/manifest.json"
-  if [[ -f "$manifest" ]]; then
-    local tmp
-    tmp=$(mktemp)
-    jq --arg name "$NAME" --arg short "$NAME_SHORT" --arg desc "$DESCRIPTION" \
-      '.name = $name | .short_name = $short | .description = $desc' \
-      "$manifest" > "$tmp"
-    chmod 644 "$tmp"
-    mv "$tmp" "$manifest"
-    echo "  Patched manifest.json"
-  fi
-
-  # About modal — hardcoded product name
-  local about_modal="$REPO_ROOT/web/src/lib/modals/ServerAboutModal.svelte"
-  if [[ -f "$about_modal" ]]; then
-    sed -i "s/title=\"Immich\"/title=\"${NAME}\"/g" "$about_modal"
-    echo "  Patched ServerAboutModal.svelte"
-  fi
-
+  # The main web application retains the Immich name, manifest and icons.
+  # PoolNoodle has its own entry point and identity under /tv.
   # Server status — hardcoded repo check and release URL
   local server_status="$REPO_ROOT/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte"
   if [[ -f "$server_status" ]]; then
@@ -610,32 +584,12 @@ patch_assets() {
     fi
   }
 
-  # Favicons
-  copy_if_exists "$assets/favicon.ico" \
-    "$REPO_ROOT/web/static/favicon.ico" \
-    "$REPO_ROOT/docs/static/img/favicon.ico"
-
-  copy_if_exists "$assets/favicon.png" \
-    "$REPO_ROOT/web/static/favicon.png" \
-    "$REPO_ROOT/docs/static/img/favicon.png"
-
-  # Sized favicons (generated from favicon.png if convert is available)
-  if command -v convert &>/dev/null && [[ -f "$assets/favicon.png" ]]; then
-    for size in 16 32 48 96 144; do
-      convert "$assets/favicon.png" -resize "${size}x${size}" \
-        "$REPO_ROOT/web/static/favicon-${size}.png"
-    done
-    echo "  Generated sized favicons"
-  fi
-
-  # Maskable icons use a solid background. Keep the rounded tile for normal browser icons.
   local imagemagick=convert
   if command -v magick &>/dev/null; then imagemagick=magick; fi
-  for size in 192 512; do
-    "$imagemagick" "$assets/app-icon.png" -resize "${size}x${size}" -strip \
-      "$REPO_ROOT/web/static/manifest-icon-${size}.maskable.png"
-  done
-  "$imagemagick" "$assets/app-icon-ios.png" -resize 180x180 -strip "$REPO_ROOT/web/static/apple-icon-180.png"
+
+  # Only documentation uses the fork favicons. Web ships the upstream icon set.
+  copy_if_exists "$assets/favicon.ico" "$REPO_ROOT/docs/static/img/favicon.ico"
+  copy_if_exists "$assets/favicon.png" "$REPO_ROOT/docs/static/img/favicon.png"
 
   # Logo variants for web, docs, design, mobile
   copy_if_exists "$assets/logo-inline-light.svg" \

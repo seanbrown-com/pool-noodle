@@ -6,6 +6,7 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import SingleGridRow from '#lib/components/shared-components/SingleGridRow.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import PoolNoodleLink from '#lib/gallery/home-videos/PoolNoodleLink.svelte';
   import { peopleSortManager } from '#lib/gallery/managers/people-sort-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -79,9 +80,7 @@
 </script>
 
 <UserPageLayout title={data.meta.title}>
-  <a class="mx-4 mb-5 inline-flex rounded-full bg-primary px-5 py-2 font-medium text-white" href={Route.homeVideos()}>
-    {$t('home_videos')}
-  </a>
+  <PoolNoodleLink />
   {#if hasPeople}
     <div class="mt-2 mb-6 px-2 md:px-4">
       <div class="flex justify-between">

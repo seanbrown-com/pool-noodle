@@ -5,10 +5,11 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery, updateAssetMutation } from '#lib/queries/asset.query.ts';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
+  import { handleDownloadAsset } from '#lib/services/asset.service.ts';
   import { canEditAsset } from '#lib/utils/asset-editability.ts';
   import { AssetVisibility } from '@immich/sdk';
   import { modalManager, toastManager } from '@immich/ui';
-  import { mdiEyeOffOutline, mdiHeart, mdiHeartOutline, mdiTagOutline } from '@mdi/js';
+  import { mdiDownload, mdiEyeOffOutline, mdiHeart, mdiHeartOutline, mdiTagOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   let { id, refresh }: { id: string; refresh: (visibilityChanged: boolean) => void } = $props();
@@ -66,6 +67,11 @@
     icon={asset.isFavorite ? mdiHeart : mdiHeartOutline}
     text={$t(asset.isFavorite ? 'remove_from_favorites' : 'favorite')}
     onClick={() => void favorite(asset.id, !asset.isFavorite)}
+  />
+  <MenuOption
+    icon={mdiDownload}
+    text={$t('download')}
+    onClick={() => void handleDownloadAsset(asset, { edited: true })}
   />
 {:else}
   <li class="px-4 py-3">{$t(detail.isError ? 'loading_search_results_failed' : 'loading')}</li>

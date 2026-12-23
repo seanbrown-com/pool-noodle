@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Logo from '#lib/components/shared-components/Logo.svelte';
-  import { Card, CardBody, CardHeader, Heading, VStack } from '@immich/ui';
+  import { Card, CardBody, CardHeader, Heading, Logo, VStack, immichLogo } from '@immich/ui';
   import type { Snippet } from 'svelte';
 
   interface Props {
@@ -17,9 +16,9 @@
   {#if withBackdrop}
     <div class="absolute -z-10 flex size-full place-content-center place-items-center">
       <img
-        src="/poolnoodle.png"
+        src={immichLogo}
         class="mx-auto mb-2 h-full max-w-(--breakpoint-md) overflow-hidden antialiased"
-        alt=""
+        alt="Immich logo"
       />
       <div
         class="absolute inset-s-0 top-0 h-[99%] w-full bg-transparent backdrop-blur-[200px] dark:bg-immich-dark-bg/20"
@@ -31,7 +30,7 @@
     {#if withHeader}
       <CardHeader class="mt-6">
         <VStack>
-          <Logo variant="icon" size="giant" transparent />
+          <Logo variant="icon" size="giant" />
           <Heading size="large" class="font-semibold" color="primary" tag="h1">{title}</Heading>
         </VStack>
       </CardHeader>

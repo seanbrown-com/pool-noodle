@@ -8,18 +8,27 @@
   import Cloud from '#lib/gallery/home-videos/Cloud.svelte';
   import Poster from '#lib/gallery/home-videos/Poster.svelte';
   import RecordingTimeline from '#lib/gallery/home-videos/RecordingTimeline.svelte';
+  import Tonight from '#lib/gallery/home-videos/Tonight.svelte';
+  import VideoMap from '#lib/gallery/home-videos/VideoMap.svelte';
   import {
     eventMovies,
     moviesQuery,
     playbackQueue,
     playlistIds,
-    videoDates,
     type Movie,
     type Selection,
   } from '#lib/gallery/home-videos/catalog.ts';
   import { loadTags, loadWords, packCloud, type CloudLayout, type Term } from '#lib/gallery/home-videos/cloud.ts';
-  import { events, isHoliday, recordedDays, type Day, type EventKind } from '#lib/gallery/home-videos/events.ts';
+  import {
+    events,
+    isHoliday,
+    recentWindow,
+    recordedDays,
+    type Day,
+    type EventKind,
+  } from '#lib/gallery/home-videos/events.ts';
   import { detectIndex, previewSource } from '#lib/gallery/home-videos/media.ts';
+  import { links, sections, type Section } from '#lib/gallery/home-videos/navigation.ts';
   import { moveFocus } from '#lib/gallery/home-videos/remote.ts';
   import { datedFilename, loadTitles } from '#lib/gallery/home-videos/titles.ts';
   import { createAlbumMutation, getAllAlbumsQuery } from '#lib/queries/album.query.ts';
@@ -31,23 +40,18 @@
   import { getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { Icon } from '@immich/ui';
   import {
-    mdiAccountMultipleOutline,
     mdiArrowLeft,
     mdiCakeVariantOutline,
-    mdiCalendarStar,
+    mdiCalendarMonthOutline,
     mdiCheckCircle,
-    mdiCloudOutline,
     mdiDotsVertical,
     mdiDramaMasks,
-    mdiFolderPlayOutline,
     mdiGuitarElectric,
-    mdiHeartOutline,
     mdiMagnify,
+    mdiMenu,
     mdiPineTree,
     mdiPlay,
     mdiShuffle,
-    mdiTagMultipleOutline,
-    mdiTelevisionPlay,
   } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -58,7 +62,20 @@
   let selection = $state(recent);
   let days = $state.raw<Day[]>();
   let input = $state('');
-  let speech = $state(false);
+  const modes = {
+    smart: 'home_video_anything',
+    description: 'description',
+    ocr: 'home_video_on_screen',
+    speech: 'home_video_spoken_word',
+  } as const;
+  let mode = $state<keyof typeof modes>('smart');
+  let section = $state<Section>('tonight');
+  let expanded = $state(false);
+  let searchBox = $state<HTMLInputElement>();
+  const searching = $derived(section === 'search');
+  const mapping = $derived(section === 'map' && !selection.locationIds);
+  const waiting = $derived(mapping || (searching && !selection.query));
+  let mapBack = $state<HTMLButtonElement>();
   let indexed = $state(false);
   type Directory = 'people' | 'albums';
   let panel = $state<Directory | 'timeline' | 'save' | 'date' | 'words' | 'tags'>();
@@ -81,7 +98,8 @@
   let captions = $state(false);
   let playbackError = $state(false);
   let screen: HTMLElement;
-  let first: HTMLButtonElement;
+  const focusLink = () =>
+    screen.querySelector<HTMLButtonElement>(':scope .rail [aria-current="page"]')?.focus({ preventScroll: true });
   let lastFocus: HTMLElement | undefined;
   // The structured video filter takes personal group UUIDs, not shared identity tokens.
   const people = createInfiniteQuery(() => ({
@@ -91,14 +109,17 @@
   const faces = $derived(people.data?.pages.flatMap((page) => page.people).filter((person) => !person.isHidden) ?? []);
   const names = $derived(new Map(faces.map((person) => [person.id, person.name || $t('cmdk_unnamed_person')])));
   const peopleTitle = $derived(selection.people.map((id) => names.get(id) ?? $t('cmdk_unnamed_person')).join(' · '));
-  const results = createInfiniteQuery(() => ({ ...moviesQuery(selection), enabled: !directory && !inCloud }));
+  const results = createInfiniteQuery(() => ({
+    ...moviesQuery(selection),
+    enabled: !directory && !inCloud && !waiting,
+  }));
   const items = $derived(results.data?.pages.flatMap((page) => page.items) ?? []);
-  const movies = $derived(selection.event ? eventMovies(items) : items);
+  const movies = $derived(selection.event || selection.mode === 'smart' ? eventMovies(items) : items);
   const titleIds = $derived(playlistIds(movies));
   const titles = createQuery(() => ({
     queryKey: ['home-video-titles', titleIds],
     queryFn: ({ signal }) => loadTitles(titleIds, signal),
-    enabled: !directory && !inCloud && indexed && titleIds.length > 0,
+    enabled: !directory && !inCloud && !waiting && indexed && titleIds.length > 0,
     retry: false,
     gcTime: 0,
     refetchInterval: 60_000,
@@ -178,11 +199,25 @@
     } else if (word && word.length <= 160) {
       browse({ ...recent, mode: 'speech', query: word, word: true });
     }
-    first.focus();
+    focusLink();
   });
 
+  function sectionFor(next: Selection): Section {
+    if (next.event) return 'events';
+    if (next.favorites) return 'favorites';
+    if (next.album) return 'albums';
+    if (next.people.length > 0) return 'people';
+    if (next.tag) return 'tags';
+    if (next.word) return 'words';
+    if (next.locationIds) return 'map';
+    if (next.query || next.mode !== 'visual') return 'search';
+    if (next.recent) return 'recent';
+    if (next.season) return 'seasonal';
+    return 'timeline';
+  }
+
   const browse = (next: Selection, name = '') => {
-    selection = next;
+    selection = next.mode === 'smart' ? { ...next, includeKeywords: indexed } : next;
     saved = undefined;
     excluded = [];
     panel = undefined;
@@ -190,8 +225,35 @@
     hoveredAlbum = undefined;
     picking = undefined;
     input = next.event ? '' : next.query;
-    speech = next.mode === 'speech';
+    mode = next.mode === 'visual' ? 'smart' : next.mode;
+    section = sectionFor(next);
     albumName = name || next.query;
+  };
+
+  const navigate = async (target: Section) => {
+    expanded = false;
+    screen.scrollTop = 0;
+    if (target === 'people' || target === 'albums') return openDirectory(target);
+    if (target === 'timeline') return openTimeline();
+    if (target === 'events') return selectEvent(selection.event ?? 'birthdays');
+    if (target === 'favorites') return browse({ ...recent, favorites: true }, $t('favorites'));
+    if (target === 'recent') return browse({ ...recent, recent: recentWindow(new Date()) }, $t('home_video_recent'));
+    if (target === 'seasonal')
+      return browse({ ...recent, season: new Date().toISOString() }, $t('home_video_seasonal'));
+    if (target === 'map') {
+      browse(recent);
+      section = 'map';
+      return;
+    }
+    if (target === 'search') {
+      browse({ ...recent, mode: 'smart' });
+      await tick();
+      searchBox?.focus();
+      return;
+    }
+    browse(recent);
+    section = target;
+    if (target !== 'tonight') panel = target;
   };
 
   const choose = ({ id, label }: Term) => {
@@ -200,7 +262,7 @@
     } else {
       browse({ ...recent, mode: 'speech', query: label, word: true });
     }
-    first.focus();
+    focusLink();
   };
 
   const openTimeline = (day?: string, year?: number) => {
@@ -212,6 +274,7 @@
     const previous = selection.album ?? selection.people[0];
     const selected = selection.people;
     browse(recent);
+    section = view;
     panel = view;
     if (multiple) picking = [...selected];
     await tick();
@@ -290,20 +353,32 @@
   };
 
   const keydown = (event: KeyboardEvent) => {
+    if (expanded && event.key === 'Escape') {
+      expanded = false;
+      event.preventDefault();
+      return;
+    }
     if (event.defaultPrevented || !screen) {
       return;
     }
-    if (['Escape', 'BrowserBack', 'GoBack'].includes(event.key) && (playing || panel || detail)) {
+    if (
+      ['Escape', 'BrowserBack', 'GoBack'].includes(event.key) &&
+      (playing || panel || detail || selection.locationIds)
+    ) {
       event.preventDefault();
       if (playing) {
         void close();
       } else if (picking && panel === 'people') {
         picking = undefined;
+      } else if (selection.locationIds && !panel) {
+        void navigate('map');
+        focusLink();
       } else if (detail && !panel) {
         void openDirectory(detail);
       } else {
-        panel = undefined;
-        first.focus();
+        if (panel === 'date' || panel === 'save') panel = section === 'timeline' ? 'timeline' : undefined;
+        else void navigate('tonight');
+        focusLink();
       }
       return;
     }
@@ -320,7 +395,7 @@
       } else if (event.target !== player) {
         moveFocus(event, screen.querySelector('.player')!);
       }
-    } else {
+    } else if (!mapping || !(event.target instanceof Element && event.target.closest('.video-map'))) {
       moveFocus(event, screen);
     }
   };
@@ -329,379 +404,395 @@
 <svelte:window onkeydown={keydown} />
 
 <main bind:this={screen}>
-  <div inert={!!playing}>
-    <header>
-      <h1><Icon icon={mdiTelevisionPlay} size="36" />{$t('home_videos')}</h1>
-      <a href={Route.explore()}><Icon icon={mdiArrowLeft} size="22" />{$t('explore')}</a>
-    </header>
-    <form
-      onsubmit={(event) => {
-        event.preventDefault();
-        if (input.trim()) {
-          browse({
-            ...(speech ? recent : selection),
-            mode: speech ? 'speech' : 'visual',
-            query: input.trim(),
-            event: undefined,
-            weaker: undefined,
-            holidayDates: undefined,
-            birthdaySpeech: undefined,
-            word: undefined,
-            tag: undefined,
-          });
-        }
-      }}
-    >
-      {#if indexed}
-        <button type="button" aria-pressed={!speech} onclick={() => (speech = false)}>{$t('home_video_scenes')}</button>
-        <button type="button" aria-pressed={speech} onclick={() => (speech = true)}>{$t('home_video_speech')}</button>
-      {/if}
-      <input
-        type="search"
-        bind:value={input}
-        aria-label={$t('search')}
-        placeholder={speech ? $t('home_video_speech') : $t('home_video_scenes')}
-        maxlength="160"
-      />
-      <button type="submit"><Icon icon={mdiMagnify} size="22" />{$t('search')}</button>
-    </form>
-    <nav>
-      <button type="button" bind:this={first} aria-pressed={panel === 'timeline'} onclick={() => openTimeline()}>
-        {$t('timeline')}
-      </button>
+  <div class="layout" inert={!!playing}>
+    <nav class="rail" class:expanded aria-label="PoolNoodle">
       <button
         type="button"
-        aria-pressed={!inCloud && !!selection.event}
-        onclick={() => selectEvent(selection.event ?? 'birthdays')}
+        class="toggle"
+        aria-expanded={expanded}
+        aria-label="PoolNoodle"
+        onclick={() => (expanded = !expanded)}
       >
-        <Icon icon={mdiCalendarStar} size="22" />{$t('home_video_events')}
+        <Icon icon={mdiMenu} size="24" />
       </button>
-      <button
-        type="button"
-        aria-pressed={!inCloud && !!selection.favorites}
-        onclick={() => browse({ ...recent, favorites: true }, $t('favorites'))}
-      >
-        <Icon icon={mdiHeartOutline} size="22" />{$t('favorites')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={panel === 'words'}
-        onclick={() => (panel = panel === 'words' ? undefined : 'words')}
-      >
-        <Icon icon={mdiCloudOutline} size="22" />{$t('home_video_word_cloud')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={panel === 'tags'}
-        onclick={() => (panel = panel === 'tags' ? undefined : 'tags')}
-      >
-        <Icon icon={mdiTagMultipleOutline} size="22" />{$t('home_video_tag_cloud')}
-      </button>
-      <button
-        type="button"
-        aria-expanded={panel === 'date'}
-        aria-pressed={!!(selection.year || selection.day)}
-        onclick={() => {
-          year = selection.year;
-          day = selection.day ?? '';
-          panel = panel === 'date' ? undefined : 'date';
-        }}
-      >
-        {selection.day || selection.year || $t('date')}
-      </button>
-      {#if config.data.map.enabled}
-        <a href={Route.map({ filters: videoDates(selection) })}>{$t('map')}</a>
-      {/if}
-      <button
-        type="button"
-        aria-pressed={panel === 'people' || (!inCloud && detail === 'people')}
-        onclick={() => openDirectory('people')}
-      >
-        <Icon icon={mdiAccountMultipleOutline} size="22" />{$t('people')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={panel === 'albums' || (!inCloud && detail === 'albums')}
-        onclick={() => openDirectory('albums')}
-      >
-        <Icon icon={mdiFolderPlayOutline} size="22" />{$t('albums')}
-      </button>
+      <div class="brand"><img src="/poolnoodle.png" alt="" width="36" height="36" /><span>PoolNoodle</span></div>
+      {#each links.filter((key) => key !== 'map' || config.data.map.enabled) as key (key)}
+        <button
+          type="button"
+          aria-label={$t(sections[key][1])}
+          title={$t(sections[key][1])}
+          aria-current={section === key ? 'page' : undefined}
+          onclick={() => navigate(key)}
+        >
+          <Icon icon={sections[key][0]} size="23" /><span>{$t(sections[key][1])}</span>
+        </button>
+      {/each}
+      <a href={Route.explore()} aria-label={$t('explore')} title={$t('explore')}>
+        <Icon icon={mdiArrowLeft} size="23" /><span>{$t('explore')}</span>
+      </a>
     </nav>
-    {#if !inCloud && selection.event}
-      <nav class="options" aria-label={$t('home_video_events')}>
-        {#each kinds as kind (kind)}
-          <button type="button" aria-pressed={selection.event === kind} onclick={() => selectEvent(kind)}>
-            <Icon icon={icons[kind]} size="22" />{$t(events[kind].label)}
+    {#if expanded}<button type="button" class="shade" aria-label={$t('close')} onclick={() => (expanded = false)}
+      ></button>{/if}
+    <div class="content">
+      {#if section === 'timeline'}
+        <header>
+          <h2>{$t('timeline')}</h2>
+          <button
+            type="button"
+            aria-expanded={panel === 'date'}
+            onclick={() => {
+              year = selection.year;
+              day = selection.day ?? '';
+              panel = panel === 'date' ? 'timeline' : 'date';
+            }}
+          >
+            <Icon icon={mdiCalendarMonthOutline} size="22" />{selection.day || selection.year || $t('date')}
           </button>
-        {/each}
-      </nav>
-    {:else if panel === 'timeline' && days?.length}
-      <RecordingTimeline {days} selected={selection.day} year={selection.year} choose={openTimeline} />
-    {/if}
-    {#if panel === 'date'}
-      <form
-        onsubmit={(event) => {
-          event.preventDefault();
-          browse(
-            { ...(selection.mode === 'speech' || selection.event ? recent : selection), year, day: day || undefined },
-            day || year?.toString(),
-          );
-          first.focus();
-        }}
-      >
-        <label for="year">{$t('year')}</label>
-        <input id="year" type="number" min="1000" max="9998" bind:value={year} oninput={() => (day = '')} />
-        <label for="day">{$t('day')}</label>
-        <input
-          id="day"
-          type="date"
-          min="1000-01-01"
-          max="9998-12-31"
-          bind:value={day}
-          oninput={() => (year = undefined)}
+        </header>
+      {/if}
+      {#if searching}
+        <h2>{$t('search')}</h2>
+        <form
+          class="search"
+          onsubmit={(event) => {
+            event.preventDefault();
+            if (input.trim()) browse({ ...recent, mode, query: input.trim() });
+          }}
+        >
+          <select
+            aria-label={$t('home_video_search_in')}
+            bind:value={mode}
+            onchange={(event) => {
+              const selected = event.currentTarget.value as keyof typeof modes;
+              browse({ ...recent, mode: selected, query: input.trim() });
+              searchBox?.focus();
+            }}
+          >
+            {#each Object.entries(modes) as [value, label] (value)}
+              <option {value}>{$t(label)}</option>
+            {/each}
+          </select>
+          <input
+            type="search"
+            bind:this={searchBox}
+            bind:value={input}
+            aria-label={$t('search')}
+            placeholder={$t('search')}
+            maxlength="160"
+          />
+          <button type="submit" aria-label={$t('home_video_submit')}><Icon icon={mdiMagnify} size="22" /></button>
+        </form>
+      {/if}
+      {#if section === 'map'}
+        <div class="video-map" hidden={!mapping}>
+          <h2>{$t('map')}</h2>
+          <VideoMap
+            revision={visibilityRevision}
+            open={async (locationIds) => {
+              browse({ ...recent, locationIds }, $t('map'));
+              await tick();
+              mapBack?.focus();
+            }}
+          />
+        </div>
+      {/if}
+      {#if section === 'tonight'}
+        <Tonight
+          {movies}
+          title={movies.length > 0 ? titles.data?.[movies[0].id]?.title : undefined}
+          play={() => playAll(false)}
+          open={navigate}
         />
-        <button type="submit">{$t('done')}</button>
-        <button
-          type="button"
-          onclick={() => {
-            browse({ ...selection, year: undefined, day: undefined });
-            first.focus();
-          }}
-        >
-          {$t('clear')}
-        </button>
-      </form>
-    {/if}
-    {#if panel === 'people'}
-      <section class="actions">
-        <h2>{$t('people')}</h2>
-        {#if picking}
-          <button type="button" onclick={() => (picking = undefined)}>{$t('cancel')}</button>
-          <button
-            type="button"
-            class="accent"
-            disabled={picking.length === 0}
-            onclick={() => picking && openVideos({ ...recent, people: picking })}
-          >
-            {$t('done')} ({picking.length})
-          </button>
-        {:else if faces.length > 0}
-          <button type="button" onclick={() => (picking = [])}>{$t('select_people')}</button>
-        {/if}
-      </section>
-      <section class="faces">
-        {#each faces as person (person.id)}
-          <button
-            type="button"
-            class="face"
-            data-entry={person.id}
-            aria-pressed={picking?.includes(person.id)}
-            onclick={() => choosePerson(person.id)}
-          >
-            <span class="portrait">
-              <ImageThumbnail
-                url={getGlobalPersonThumbnailUrl(person)}
-                altText=""
-                circle
-                widthStyle="100%"
-                heightStyle="100%"
-                preload={false}
-              />
-              {#if picking?.includes(person.id)}
-                <span class="selected"><Icon icon={mdiCheckCircle} size="28" /></span>
-              {/if}
-            </span>
-            <span class="name">{names.get(person.id)}</span>
-          </button>
-        {/each}
-      </section>
-      {#if people.isPending}
-        <p>{$t('loading')}</p>
-      {:else if people.isError}
-        <p role="alert">{$t('loading_search_results_failed')}</p>
-      {:else if faces.length === 0 && !people.hasNextPage}
-        <p>{$t('no_results')}</p>
+      {:else if section === 'seasonal'}
+        <h2>{$t('home_video_seasonal')}</h2>
+        <p>{$t('home_video_seasonal_range')}</p>
       {/if}
-      {#if people.hasNextPage}
-        <button type="button" disabled={people.isFetchingNextPage} onclick={() => people.fetchNextPage()}>
-          {$t('load_more')}
-        </button>
-      {/if}
-    {:else if panel === 'albums'}
-      <section class="actions">
-        <h2>{$t('albums')}</h2>
-        <button
-          type="button"
-          onclick={() => {
-            browse(recent);
-            panel = 'save';
-            void tick().then(() => screen.querySelector<HTMLInputElement>('#playlist')?.focus());
-          }}
-        >
-          {$t('create_album')}
-        </button>
-      </section>
-      <section class="movies">
-        {#each albums.data as album (album.id)}
-          {const name = $derived(album.albumName || $t('create_album_page_untitled'))}
-          <div class="tile">
-            <button
-              type="button"
-              class="card album"
-              data-entry={album.id}
-              onmouseenter={() => (hoveredAlbum = album.id)}
-              onmouseleave={() => (hoveredAlbum = undefined)}
-              onclick={() => openVideos({ ...recent, album: album.id }, name)}
-            >
-              <span class="poster"><AlbumCover {album} hovered={hoveredAlbum === album.id} /></span>
-              <strong title={name}>{name}</strong>
-              <small>{$t('items_count', { values: { count: album.assetCount } })}</small>
+      {#if !inCloud && selection.event}
+        <h2>{$t('home_video_events')}</h2>
+        <nav class="options" aria-label={$t('home_video_events')}>
+          {#each kinds as kind (kind)}
+            <button type="button" aria-pressed={selection.event === kind} onclick={() => selectEvent(kind)}>
+              <Icon icon={icons[kind]} size="22" />{$t(events[kind].label)}
             </button>
-          </div>
-        {:else}
-          <p>{$t('no_albums_yet')}</p>
-        {/each}
-      </section>
-    {:else if inCloud}
-      <Cloud layout={panel === 'tags' ? tags : words} tags={panel === 'tags'} {choose} />
-    {:else}
-      <section class="actions">
-        {#if detail}
-          <button type="button" class="back" onclick={() => detail && openDirectory(detail)}>
-            <Icon icon={mdiArrowLeft} size="22" />{$t(detail)}
-          </button>
-        {/if}
-        <h2>
-          {selection.event
-            ? $t(events[selection.event].label)
-            : selection.album
-              ? albums.data.find((album) => album.id === selection.album)?.albumName || $t('create_album_page_untitled')
-              : peopleTitle ||
-                selection.tag?.label ||
-                selection.query ||
-                (selection.favorites ? $t('favorites') : $t('videos'))}
-        </h2>
-        {#if detail === 'people'}
-          <button type="button" onclick={() => openDirectory('people', true)}>{$t('select_people')}</button>
-        {/if}
-        {#if selection.event === 'concerts'}
-          <button
-            type="button"
-            aria-pressed={!!selection.weaker}
-            onclick={() => browse({ ...selection, weaker: !selection.weaker }, albumName)}
-          >
-            {$t('home_video_include_weaker_matches')}
-          </button>
-        {/if}
-        {#if !selection.query}
-          <button type="button" onclick={() => (selection = { ...selection, ascending: !selection.ascending })}>
-            {selection.ascending ? $t('oldest_first') : $t('newest_first')}
-          </button>
-        {/if}
-        {#if movies.length > 0}
-          <button type="button" class="accent" onclick={() => playAll(false)}>
-            <Icon icon={mdiPlay} size="24" />{$t('home_video_play_all')}
-          </button>
-          <button type="button" onclick={() => playAll(true)}>
-            <Icon icon={mdiShuffle} size="24" />{$t('home_video_shuffle_all')}
-          </button>
-          <button
-            type="button"
-            aria-expanded={panel === 'save'}
-            onclick={() => (panel = panel === 'save' ? undefined : 'save')}
-          >
-            {$t('create_album')}
-          </button>
-        {/if}
-      </section>
-      {#if panel === 'save'}
+          {/each}
+        </nav>
+      {:else if panel === 'timeline' && days?.length}
+        <RecordingTimeline {days} selected={selection.day} year={selection.year} choose={openTimeline} />
+      {/if}
+      {#if panel === 'date'}
         <form
           onsubmit={(event) => {
             event.preventDefault();
-            void save();
+            openTimeline(day || undefined, year);
+            focusLink();
           }}
         >
-          <label for="playlist">{$t('home_video_playlist', { values: { count: ids.length } })}</label>
-          <input id="playlist" bind:value={albumName} placeholder={$t('album_name')} maxlength="150" />
-          {#if saved}
-            <a href={Route.viewAlbum({ id: saved })}>{$t('view_album')}</a>
-          {:else}
-            <button type="submit" disabled={saving || !albumName.trim() || ids.length === 0}>{$t('save')}</button>
-          {/if}
+          <label for="year">{$t('year')}</label>
+          <input id="year" type="number" min="1000" max="9998" bind:value={year} oninput={() => (day = '')} />
+          <label for="day">{$t('day')}</label>
+          <input
+            id="day"
+            type="date"
+            min="1000-01-01"
+            max="9998-12-31"
+            bind:value={day}
+            oninput={() => (year = undefined)}
+          />
+          <button type="submit">{$t('done')}</button>
+          <button
+            type="button"
+            onclick={() => {
+              openTimeline();
+              focusLink();
+            }}
+          >
+            {$t('clear')}
+          </button>
         </form>
       {/if}
-      <section class="movies">
-        {#each movies as movie, index (movie.id + '-' + index)}
-          {const metadata = $derived(titles.data?.[movie.id])}
-          <div class="tile">
+      {#if panel === 'people'}
+        <section class="actions">
+          <h2>{$t('people')}</h2>
+          {#if picking}
+            <button type="button" onclick={() => (picking = undefined)}>{$t('cancel')}</button>
             <button
               type="button"
-              class="card"
-              onmouseenter={() => (hovered = index)}
-              onmouseleave={() => (hovered = undefined)}
-              onfocus={() => (hovered = index)}
-              onblur={() => (hovered = undefined)}
-              aria-pressed={panel === 'save' && !saved ? !excluded.includes(movie.id) : undefined}
-              onclick={() => {
-                if (panel === 'save' && !saved) {
-                  excluded = excluded.includes(movie.id)
-                    ? excluded.filter((id) => id !== movie.id)
-                    : [...excluded, movie.id];
-                } else {
-                  void watch(index);
-                }
-              }}
+              class="accent"
+              disabled={picking.length === 0}
+              onclick={() => picking && openVideos({ ...recent, people: picking })}
             >
-              <span class="poster">
-                <Poster id={movie.id} />
-                {#if hovered === index}
-                  <video
-                    muted
-                    autoplay
-                    loop
-                    playsinline
-                    preload="none"
-                    {@attach previewSource(movie.id, getAssetPlaybackUrl({ id: movie.id }))}
-                  ></video>
-                {/if}
-                {#if movie.startMs !== undefined || movie.duration}
-                  <span class="time">{formatSightingTime((movie.startMs ?? movie.duration ?? 0) / 1000)}</span>
+              {$t('done')} ({picking.length})
+            </button>
+          {:else if faces.length > 0}
+            <button type="button" onclick={() => (picking = [])}>{$t('select_people')}</button>
+          {/if}
+        </section>
+        <section class="faces">
+          {#each faces as person (person.id)}
+            <button
+              type="button"
+              class="face"
+              data-entry={person.id}
+              aria-label={names.get(person.id)}
+              aria-pressed={picking?.includes(person.id)}
+              onclick={() => choosePerson(person.id)}
+            >
+              <span class="portrait">
+                <ImageThumbnail
+                  url={getGlobalPersonThumbnailUrl(person)}
+                  altText=""
+                  circle
+                  widthStyle="100%"
+                  heightStyle="100%"
+                  preload={false}
+                />
+                {#if picking?.includes(person.id)}
+                  <span class="selected"><Icon icon={mdiCheckCircle} size="28" /></span>
                 {/if}
               </span>
-              <strong title={metadata?.title ?? movie.name}>{metadata?.title ?? movie.name}</strong>
-              {#if movie.text}<small class="quote" title={movie.text}>{movie.text}</small>{/if}
-              <small>{metadata ? datedFilename(movie.name, metadata.date || movie.date) : (movie.date ?? '')}</small>
+              <span class="name">{names.get(person.id)}</span>
             </button>
-            <div class="card-options">
-              <ButtonContextMenu
-                icon={mdiDotsVertical}
-                title={$t('options') + ' · ' + movie.name}
-                direction="left"
-                size="medium"
-                variant="ghost"
-                color="secondary"
-                buttonClass="text-white hover:bg-white/15"
-                hideContent
+          {/each}
+        </section>
+        {#if people.isPending}
+          <p>{$t('loading')}</p>
+        {:else if people.isError}
+          <p role="alert">{$t('loading_search_results_failed')}</p>
+        {:else if faces.length === 0 && !people.hasNextPage}
+          <p>{$t('no_results')}</p>
+        {/if}
+        {#if people.hasNextPage}
+          <button type="button" disabled={people.isFetchingNextPage} onclick={() => people.fetchNextPage()}>
+            {$t('load_more')}
+          </button>
+        {/if}
+      {:else if panel === 'albums'}
+        <section class="actions">
+          <h2>{$t('albums')}</h2>
+          <button
+            type="button"
+            onclick={() => {
+              browse(recent);
+              panel = 'save';
+              void tick().then(() => screen.querySelector<HTMLInputElement>('#playlist')?.focus());
+            }}
+          >
+            {$t('create_album')}
+          </button>
+        </section>
+        <section class="movies">
+          {#each albums.data as album (album.id)}
+            {const name = $derived(album.albumName || $t('create_album_page_untitled'))}
+            <div class="tile">
+              <button
+                type="button"
+                class="card album"
+                data-entry={album.id}
+                onmouseenter={() => (hoveredAlbum = album.id)}
+                onmouseleave={() => (hoveredAlbum = undefined)}
+                onclick={() => openVideos({ ...recent, album: album.id }, name)}
               >
-                <CardActions id={movie.id} {refresh} />
-              </ButtonContextMenu>
+                <span class="poster"><AlbumCover {album} hovered={hoveredAlbum === album.id} /></span>
+                <strong title={name}>{name}</strong>
+                <small>{$t('items_count', { values: { count: album.assetCount } })}</small>
+              </button>
             </div>
-          </div>
-        {/each}
-      </section>
-      {#if results.isError}
-        <p role="alert">{$t('loading_search_results_failed')}</p>
-      {:else if results.isPending}
-        <p>{$t('loading')}</p>
-      {:else if movies.length === 0 && !results.hasNextPage}
-        <p>{$t('no_results')}</p>
+          {:else}
+            <p>{$t('no_albums_yet')}</p>
+          {/each}
+        </section>
+      {:else if inCloud}
+        <h2>{$t(panel === 'tags' ? 'home_video_tag_cloud' : 'home_video_word_cloud')}</h2>
+        <Cloud layout={panel === 'tags' ? tags : words} tags={panel === 'tags'} {choose} />
+      {:else if !waiting}
+        <section class="actions">
+          {#if selection.locationIds}
+            <button type="button" bind:this={mapBack} onclick={() => navigate('map')}>
+              <Icon icon={mdiArrowLeft} size="22" />{$t('map')}
+            </button>
+          {/if}
+          {#if detail}
+            <button type="button" class="back" onclick={() => detail && openDirectory(detail)}>
+              <Icon icon={mdiArrowLeft} size="22" />{$t(detail)}
+            </button>
+          {/if}
+          {#if section !== 'timeline' && section !== 'seasonal'}
+            <h2>
+              {section === 'recent'
+                ? $t(sections[section][1])
+                : selection.event
+                  ? $t(events[selection.event].label)
+                  : selection.album
+                    ? albums.data.find((album) => album.id === selection.album)?.albumName ||
+                      $t('create_album_page_untitled')
+                    : peopleTitle ||
+                      selection.tag?.label ||
+                      selection.query ||
+                      (selection.favorites ? $t('favorites') : $t('videos'))}
+            </h2>
+          {/if}
+          {#if detail === 'people'}
+            <button type="button" onclick={() => openDirectory('people', true)}>{$t('select_people')}</button>
+          {/if}
+          {#if selection.event === 'concerts'}
+            <button
+              type="button"
+              aria-pressed={!!selection.weaker}
+              onclick={() => browse({ ...selection, weaker: !selection.weaker }, albumName)}
+            >
+              {$t('home_video_include_weaker_matches')}
+            </button>
+          {/if}
+          {#if !selection.query && !selection.locationIds}
+            <button type="button" onclick={() => (selection = { ...selection, ascending: !selection.ascending })}>
+              {selection.ascending ? $t('oldest_first') : $t('newest_first')}
+            </button>
+          {/if}
+          {#if movies.length > 0}
+            <button type="button" class="accent" onclick={() => playAll(false)}>
+              <Icon icon={mdiPlay} size="24" />{$t('home_video_play_all')}
+            </button>
+            <button type="button" onclick={() => playAll(true)}>
+              <Icon icon={mdiShuffle} size="24" />{$t('home_video_shuffle_all')}
+            </button>
+            <button
+              type="button"
+              aria-expanded={panel === 'save'}
+              onclick={() => (panel = panel === 'save' ? undefined : 'save')}
+            >
+              {$t('create_album')}
+            </button>
+          {/if}
+        </section>
+        {#if panel === 'save'}
+          <form
+            onsubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <label for="playlist">{$t('home_video_playlist', { values: { count: ids.length } })}</label>
+            <input id="playlist" bind:value={albumName} placeholder={$t('album_name')} maxlength="150" />
+            {#if saved}
+              <a href={Route.viewAlbum({ id: saved })}>{$t('view_album')}</a>
+            {:else}
+              <button type="submit" disabled={saving || !albumName.trim() || ids.length === 0}>{$t('save')}</button>
+            {/if}
+          </form>
+        {/if}
+        <section class="movies">
+          {#each movies as movie, index (movie.id + '-' + index)}
+            {const metadata = $derived(titles.data?.[movie.id])}
+            <div class="tile">
+              <button
+                type="button"
+                class="card"
+                onmouseenter={() => (hovered = index)}
+                onmouseleave={() => (hovered = undefined)}
+                onfocus={() => (hovered = index)}
+                onblur={() => (hovered = undefined)}
+                aria-pressed={panel === 'save' && !saved ? !excluded.includes(movie.id) : undefined}
+                onclick={() => {
+                  if (panel === 'save' && !saved) {
+                    excluded = excluded.includes(movie.id)
+                      ? excluded.filter((id) => id !== movie.id)
+                      : [...excluded, movie.id];
+                  } else {
+                    void watch(index);
+                  }
+                }}
+              >
+                <span class="poster">
+                  <Poster id={movie.id} />
+                  {#if hovered === index}
+                    <video
+                      muted
+                      autoplay
+                      loop
+                      playsinline
+                      preload="none"
+                      {@attach previewSource(movie.id, getAssetPlaybackUrl({ id: movie.id }))}
+                    ></video>
+                  {/if}
+                  {#if movie.startMs !== undefined || movie.duration}
+                    <span class="time">{formatSightingTime((movie.startMs ?? movie.duration ?? 0) / 1000)}</span>
+                  {/if}
+                </span>
+                <strong title={metadata?.title ?? movie.name}>{metadata?.title ?? movie.name}</strong>
+                {#if movie.text}<small class="quote" title={movie.text}>{movie.text}</small>{/if}
+                <small>{metadata ? datedFilename(movie.name, metadata.date || movie.date) : (movie.date ?? '')}</small>
+              </button>
+              <div class="card-options">
+                <ButtonContextMenu
+                  icon={mdiDotsVertical}
+                  title={$t('options') + ' · ' + movie.name}
+                  direction="left"
+                  size="medium"
+                  variant="ghost"
+                  color="secondary"
+                  buttonClass="text-white hover:bg-white/15"
+                  hideContent
+                >
+                  <CardActions id={movie.id} {refresh} />
+                </ButtonContextMenu>
+              </div>
+            </div>
+          {/each}
+        </section>
+        {#if results.isError}
+          <p role="alert">{$t('loading_search_results_failed')}</p>
+        {:else if results.isPending}
+          <p>{$t('loading')}</p>
+        {:else if movies.length === 0 && !results.hasNextPage}
+          <p>{$t('no_results')}</p>
+        {/if}
+        {#if results.hasNextPage}
+          <button type="button" disabled={results.isFetchingNextPage} onclick={() => results.fetchNextPage()}>
+            {$t('load_more')}
+          </button>
+        {/if}
       {/if}
-      {#if results.hasNextPage}
-        <button type="button" disabled={results.isFetchingNextPage} onclick={() => results.fetchNextPage()}>
-          {$t('load_more')}
-        </button>
-      {/if}
-    {/if}
+    </div>
   </div>
   {#if playing && position !== undefined}
     <section class="player">
@@ -755,14 +846,144 @@
     height: 100vh;
     height: 100dvh;
     overflow: auto;
-    padding: 4vh 5vw 8vh;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 15.5em minmax(0, 1fr);
+    min-height: 100%;
+  }
+  .content {
+    min-width: 0;
+    padding: 3vh 3vw 8vh;
+  }
+  .rail {
+    align-self: start;
+    position: sticky;
+    inset-block-start: 0;
+    height: 100dvh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.2em;
+    padding: 1em 0.7em;
+    margin: 0;
+    background: #0b121d;
+    border-inline-end: 1px solid #243343;
+    z-index: 4;
+  }
+  .rail button,
+  .rail a,
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    background: transparent;
+    padding: 0.7em 0.8em;
+    text-align: start;
+    font-size: 0.95em;
+  }
+  .rail :global(svg) {
+    flex-shrink: 0;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 1.2em;
+    letter-spacing: -0.03em;
+  }
+  .rail button:hover,
+  .rail a:hover {
+    background: #233446;
+  }
+  .rail button[aria-current] {
+    background: #95e8d8;
+    color: #0c2032;
+  }
+  .rail .toggle,
+  .shade {
+    display: none;
+  }
+  .search select {
+    background: #243343;
+    color-scheme: dark;
+    border-radius: 0.72em;
+    font: inherit;
+    padding: 0.68em;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .search {
+    margin-top: 1em;
+  }
+  @media (max-width: 950px) {
+    .layout {
+      grid-template-columns: 3.75em minmax(0, 1fr);
+    }
+    .rail {
+      padding: 0.6em 0.4em;
+    }
+    .rail .toggle {
+      display: flex;
+    }
+    .rail:not(.expanded) span,
+    .rail:not(.expanded) .brand {
+      display: none;
+    }
+    .rail:not(.expanded) button,
+    .rail:not(.expanded) a {
+      justify-content: center;
+    }
+    .rail.expanded {
+      width: min(17em, 90vw);
+    }
+    .shade {
+      position: fixed;
+      inset: 0;
+      background: #0008;
+      display: block;
+      z-index: 3;
+    }
+  }
+  @media (max-width: 680px) {
+    .content {
+      font-size: 14px;
+    }
+    .content input {
+      min-width: 6em;
+    }
+    .content .search {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+      gap: 0.35em;
+      padding: 0.4em;
+    }
+    .content .search input,
+    .content .search select {
+      min-width: 0;
+      padding-inline: 0.35em;
+    }
+    .search button {
+      padding: 0.65em;
+      justify-content: center;
+    }
+    .content .actions h2 {
+      flex-basis: 100%;
+    }
+    .content .actions button {
+      padding: 0.6em 0.7em;
+    }
+    .content .movies {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+    }
   }
   header,
   nav,
   form,
   .options,
   .actions,
-  h1,
   button,
   a {
     display: flex;
@@ -770,16 +991,13 @@
     gap: 0.65em;
     flex-wrap: wrap;
   }
-  header,
+  header {
+    justify-content: flex-end;
+    margin-bottom: 1.1em;
+  }
   .actions {
     justify-content: space-between;
     margin-bottom: 1.1em;
-  }
-  h1 {
-    font-size: 1.8em;
-    font-weight: 650;
-    letter-spacing: -0.035em;
-    gap: 0.4em;
   }
   h2 {
     flex: 1;
@@ -897,6 +1115,14 @@
     position: absolute;
     inset-inline-end: 0.35rem;
     bottom: 0.45rem;
+  }
+  .card-options :global(button[aria-haspopup]) {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .card-options :global(button[aria-haspopup] svg) {
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .card {
     width: 100%;

@@ -11,10 +11,10 @@ vi.mock('#lib/managers/auth-manager.svelte.js', () => ({
 }));
 
 describe('ShortcutsModal', () => {
-  it('uses the PoolNoodle logo in the modal header', async () => {
+  it('uses the Immich logo in the modal header', async () => {
     await render(ShortcutsModal, { onClose: vi.fn() });
 
-    await expect.element(page.getByRole('img', { name: 'PoolNoodle logo' })).toBeInTheDocument();
-    expect(page.getByRole('img', { name: 'Immich logo' }).query()).toBeNull();
+    await expect.element(page.getByRole('img', { name: 'Immich logo' })).toBeInTheDocument();
+    expect(page.getByRole('img', { name: 'PoolNoodle logo' }).query()).toBeNull();
   });
 });

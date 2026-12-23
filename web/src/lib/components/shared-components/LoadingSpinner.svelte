@@ -21,7 +21,7 @@
   <img
     role="status"
     class={['animate-spin', sizeClasses[size], className].filter(Boolean).join(' ')}
-    src="/poolnoodle.png"
+    src="/icon.svg"
     alt={$t('loading')}
     data-testid="loading-spinner"
   />

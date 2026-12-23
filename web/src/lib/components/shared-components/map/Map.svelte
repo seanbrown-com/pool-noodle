@@ -67,6 +67,7 @@
     useLocationPin?: boolean;
     onOpenInMapView?: (() => Promise<void> | void) | undefined;
     onSelect?: (assetIds: string[]) => void;
+    onRefreshMarkers?: () => void;
     onClusterSelect?: (assetIds: string[], bbox: SelectionBBox) => void;
     onViewportClose?: () => void;
     viewportGridActive?: boolean;
@@ -90,6 +91,7 @@
     useLocationPin = false,
     onOpenInMapView = undefined,
     onSelect = () => {},
+    onRefreshMarkers,
     onClusterSelect,
     onViewportClose,
     viewportGridActive = false,
@@ -380,6 +382,7 @@
   };
 
   const onAssetsChanged = async () => {
+    if (onRefreshMarkers) return onRefreshMarkers();
     setFetchedMarkers(await loadMapMarkers());
   };
 </script>
