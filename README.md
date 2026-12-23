@@ -39,7 +39,10 @@ With Docker running, run this from the repository root. The build and all servic
 docker compose -f tools/home-videos/local.yaml up -d --build --wait
 ```
 
-Open [PoolNoodle](http://127.0.0.1:2284), create your admin account and upload a few clips. See the [local testing guide](tools/home-videos/README.md#test-locally-with-docker) for video previews, subtitles, and stop and restart commands.
+Open [Immich](http://127.0.0.1:2284), create your admin account and upload a few clips. In **Explore**, select **PoolNoodle →** to open [the video browser](http://127.0.0.1:2284/tv). See the [local testing guide](tools/home-videos/README.md#test-locally-with-docker) for video previews, subtitles, and stop and restart commands.
+
+- [Deploy on Proxmox with RTX acceleration](tools/home-videos/PROXMOX.md)
+- [Publish the Android TV app and install it on a Fire TV Stick 4K](tools/home-videos/FIRE-TV.md)
 
 ## What's Different from Upstream Immich
 

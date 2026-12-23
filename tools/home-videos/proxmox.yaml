@@ -1,0 +1,17 @@
+# Layer over local.yaml in a dedicated VM. Keep the gateway on loopback by
+# default. See PROXMOX.md before publishing it on a private interface.
+services:
+  database:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  immich-server:
+    restart: unless-stopped
+  immich-machine-learning:
+    restart: unless-stopped
+  home-video-api:
+    restart: unless-stopped
+  home-video-gateway:
+    restart: unless-stopped
+    ports: !override
+      - "${POOLNOODLE_BIND:-127.0.0.1}:2284:2284"

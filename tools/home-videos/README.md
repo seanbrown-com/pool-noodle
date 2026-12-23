@@ -1,22 +1,25 @@
 # PoolNoodle for a NAS and Android Fire TV
 
-Use **Explore → Home videos** or open `/tv` in PoolNoodle. Try one small folder before scanning a multi-terabyte collection. The [Android TV fork](https://github.com/seanbrown-com/Immich-Android-TV) reads the same PoolNoodle albums as the web app.
+In Immich, open **Explore** and select **PoolNoodle →** or visit `/tv`. See [Proxmox and RTX setup](PROXMOX.md) and [Android TV release and Fire Stick installation](FIRE-TV.md). Try one small folder before scanning a multi-terabyte collection. The [Android TV fork](https://github.com/seanbrown-com/PoolNoodle-Android-TV/tree/codex/video-captions) reads the same PoolNoodle albums as the web app.
 
 | What you want | Where to start |
 | --- | --- |
+| Choose a view | Start on **Tonight**. Select a sidebar icon to open its page. On a phone, tap the menu icon to show all labels. **Library → Home videos** opens the current server in a browser sheet. Sign in there if prompted and check the web account when switching users. |
+| Revisit this season | **Seasonal** includes the 30 days before and after today in every recording year. **Recent** defaults to the last five months. An older collection may have an empty Recent page. |
+| Search | Choose **Anything** to combine visual search with indexed keywords and manual tags. **Description** checks the video’s description. **Text on Screen** searches text detected by OCR. **Spoken Word** searches subtitles. |
 | Play or shuffle | Use **Play all** for the current order or **Shuffle all** to play the loaded videos in random order. Both stop at the end of the loaded results. Shuffle plays each video once, starting at its first matching cue in spoken results. Use **Load more** before starting to include another page. Arrow keys move focus. Enter selects, Space pauses and Escape closes the player. |
 | Revisit a year or a day | Select **Timeline** to show the date strip. It stays hidden in the other views. Each bar represents a recording day and its height shows the number of videos. Scroll sideways, select a bar or use the arrows to step through days. Use the year selector to narrow the range. **Date** also accepts an exact date. **Clear** removes the filter. |
 | Browse by face | Open **People** and choose a portrait to see that person’s videos. Use **Select people**, choose several faces and press **Done** to find recordings that include everyone selected, even at different times. |
 | Browse albums | Open **Albums**. Each tile shows a still from the latest available video. Hover to fade through random video stills from that album. Select a tile to open the album’s videos. Use the arrow beside the title to return to the grid. |
-| Browse places | **Map** opens PoolNoodle's map filtered to videos and the selected date. It needs location metadata and an enabled map. Use the map's filters for additional criteria. |
-| Find food, animals, landmarks or events | Use **Search scenes** for indexed words such as `concerts`, `swimming`, a city or a filename. Each word must have a match. **Events** has a second row with **Birthdays**, **Holidays**, **Concerts** and **Recitals**. Each starts with a minimum similarity. Birthdays also checks the word “birthday” in indexed subtitles. Holidays includes recordings made on the local calendar dates of major US celebrations. |
+| Browse places | **Map** shows geotagged videos within Home videos. Select a marker or cluster to browse the recordings. On TV, use Left and Right to move between groups, Up to zoom out, Down to zoom in and OK to open a group. Back returns to the same spot on the map. |
+| Find food, animals, landmarks or events | Try **Anything** with a search like “a dog playing in snow”. **Events** has dedicated views for Birthdays, Holidays, Concerts and Recitals. |
 | Find concert recordings | **Concerts** starts with strong matches. Turn on **Include weaker matches** to review other performances or look for a recording the filter missed. Turn it off again before **Play all** or **Create album** if you only want the strongest matches. |
-| Read a title | The first line describes the recording. The second shows the original filename in parentheses, then the recording date. Spoken results keep their matching line. On Android TV, focus a video for its label. The updated mobile apps show these lines in the video viewer. |
-| Manage a recording | Open **⋮** at the bottom right of a card. **Add/Edit tags** shows assigned tags. Start typing to see matching suggestions. Select a suggestion or press Enter to stage a tag. **Save tags** includes text still in the field and verifies the assignment. **Search scenes** can find saved tags immediately. **Hide video** moves your recording to Archive, including on the main timeline. Use **Undo** or open Archive to restore it. |
+| Read a title | The first line describes the recording. The second shows the original filename in parentheses, then the recording date. Spoken results keep their matching line. On Android TV the 16:9 preview has a duration badge and the label stays below the picture. The updated mobile apps show these lines in the video viewer. |
+| Manage a recording | Open **⋮** at the bottom right of a card on web or mobile. **Download** saves the video with its filename through the device browser. **Add/Edit tags** shows assigned tags. Start typing to see matching suggestions. Select a suggestion or press Enter to stage a tag. **Save tags** includes text still in the field and verifies the assignment. **Anything** can find saved tags immediately. **Hide video** moves your recording to Archive, including on the main timeline. Use **Undo** or open Archive to restore it. |
 | Save favorites | **Favorite** sets the per-user heart and adds the recording to your private **Favorites** album, creating it on first use. **Remove from favorites** reverses both changes. **Favorites** below Search shows your starred timeline videos. Changes through other Gallery clients can change the heart without editing the album. |
-| Explore subtitles | **Word Cloud** shows up to 75 frequent words after filtering common English words and contractions. Larger words occur more often. Choose one to see each matching video once. Playback starts at its first matching caption. |
+| Explore subtitles | **Word Cloud** shows up to 75 frequent words after filtering common English words and contractions. Larger words occur more often. Choose one to see each matching video once. On web and phone, playback starts at its first matching caption. |
 | Explore tags | **Tag Cloud** sizes tags by the number of videos they match. Each tag opens the exact set of recordings carrying that automatic label. Labels come from metadata and the scene index. Manual Gallery tags stay separate. |
-| Find dialogue | After indexing, choose **Spoken words** and enter a word or phrase. Select a result to play at the start of that caption with captions enabled. A phrase must fit in one caption. |
+| Find dialogue | After indexing, choose **Search → Spoken Word** and enter a word or phrase. Web and phone playback starts at the matching caption with captions enabled. The TV grid shows one excerpt per matching video and opens the full video. A phrase must fit in one caption. |
 | Make a TV playlist | Load the results you want, press **Create album**, select cards to exclude them, name the album and save. Repeated dialogue hits count once per video. Open the album on the TV. |
 
 Albums are snapshots of the loaded videos. They keep references to full videos, without search time offsets or automatic updates. Use **Play all** for the current result order. The TV app can apply its own sort.
@@ -31,11 +34,11 @@ Start Docker Desktop or a Docker Engine with Compose v2 and BuildKit. Run the fo
 docker compose -f tools/home-videos/local.yaml up -d --build --wait
 ```
 
-Open [PoolNoodle](http://127.0.0.1:2284), create the first administrator account, and upload a few test videos or connect an existing folder below. Once thumbnails appear, open [Home videos](http://127.0.0.1:2284/tv). Try the timeline, date filters and playback. The first machine-learning jobs may need to download models.
+Open [Immich](http://127.0.0.1:2284), create the first administrator account, and upload a few test videos or connect an existing folder below. Once thumbnails appear, open [PoolNoodle](http://127.0.0.1:2284/tv). Try the timeline, date filters and playback. The first machine-learning jobs may need to download models.
 
 This test runs as the `poolnoodle-local` Compose project. Only the gateway listens on the Mac's loopback address. Uploads, the catalog, a generated database password, previews and model caches live in Docker volumes. An exited `db-password` container with exit code 0 is expected. The separate Fire TV devices cannot reach this loopback-only instance.
 
-The default setup uses SigLIP 2 (`ViT-B-16-SigLIP2__webli`) in the local `immich-machine-learning` container. The server averages up to eight frame vectors per video. During indexing, the companion compares those vectors with scene prompts and stores the matching keywords. **Search scenes** looks up the stored keywords and metadata. It can return zero results even for a video with a similar appearance. Whisper runs separately in the indexer to produce captions. The containers download model files on first use and cache them in Docker volumes. The local test preloads the text model at startup so the first search can finish within the server's 15-second limit. This uses extra memory while Docker is running. If you change the search model, update `MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL` in `local.yaml` to match.
+The default setup uses SigLIP 2 (`ViT-B-16-SigLIP2__webli`) in the local `immich-machine-learning` container. The server averages up to eight frame vectors per video. During indexing, the companion compares those vectors with scene prompts and stores the matching keywords. **Anything** combines keyword and tag matches with visual matches that pass the similarity cutoff. Whisper runs separately in the indexer to produce captions. The containers download model files on first use and cache them in Docker volumes. The local test preloads the text model at startup so the first search can finish within the server's 15-second limit. This uses extra memory while Docker is running. If you change the search model, update `MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL` in `local.yaml` to match.
 
 ### Use an existing folder in the local test
 
@@ -176,27 +179,13 @@ The worker covers **all eligible videos owned by that account**. It reads files 
 
 ## Install on Android-based Fire TV Sticks
 
-The [upstream 8.0.1 APK](https://github.com/giejay/Immich-Android-TV/releases/tag/8.0.1) requires Android API 24 or newer. [Amazon's version table](https://developer.amazon.com/docs/fire-tv/fire-os-overview.html) places Fire OS 6 at API 25 and Fire OS 5 at API 22. Check each stick independently.
-
-1. Install [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) on a computer on the same trusted network. Follow [Amazon's ADB setup](https://developer.amazon.com/docs/fire-tv/connecting-adb-to-device.html) to enable debugging and find the stick's IP.
-2. Run the commands below, replacing the example IP. The helper downloads the pinned upstream APK if needed, verifies its SHA-256 against the release digest and targets only that address. Approve the computer on the TV. If authorization was pending, rerun the command. Disable debugging after installation.
-
-```bash
-bash tools/home-videos/install-fire-tv.sh --verify-only
-bash tools/home-videos/install-fire-tv.sh 192.168.1.50
-```
-
-3. Open Immich TV and enter the reachable PoolNoodle server URL. Use an account with access to the desired albums. If using a key, create a separate revocable key per stick following the [TV client's permission list](https://github.com/seanbrown-com/Immich-Android-TV#required-api-permissions).
-4. Test a saved album, audio and seeking on each stick before expanding the scan. For a family account, share the album in PoolNoodle. Anyone with album access can view the full videos.
-
-The pinned release plays albums and videos. For **video titles and CC**, use the updated Android TV fork. Place its debug APK at `tools/home-videos/downloads/PoolNoodle-TV-titles-debug.apk` and run `bash tools/home-videos/install-fire-tv.sh --titles 192.168.1.50` with the stick's address. The older `--captions` option still selects the previous build. The debug build uses its own app ID. Android only accepts an in-place update if the installed build and its replacement share a signing key. These local captions and titles APKs use different debug keys. If the captions build is already installed, removing it clears the TV app's local settings and sign-in. Keep your connection details available before switching. Point the app at the gateway and sign in with the library owner's TV key, including `user.read`, `asset.read` and `asset.view`. During a video, open the controls and select **CC**, or press the captions key on a supported remote. The remote's navigation pad moves between controls. The same player can hide captions again. Titles and transcripts are private to the library owner.
+Use the [PoolNoodle TV release and Fire Stick guide](FIRE-TV.md) to build, sign, publish and install the fork. It also has a quick path for the current debug APK. The older `install-fire-tv.sh` helper defaults to an upstream APK that lacks the PoolNoodle interface.
 
 ### Test the TV app against the Mac
 
 For a temporary test on an Android device that supports ADB reverse port forwarding, leave Docker on loopback. Replace the example IP below with the address of your stick. Authorize this computer on the device and keep the connection open during the test.
 
 ```bash
-bash tools/home-videos/install-fire-tv.sh --captions 192.168.1.50
 adb connect 192.168.1.50:5555
 adb -s 192.168.1.50:5555 reverse tcp:2284 tcp:2284
 ```

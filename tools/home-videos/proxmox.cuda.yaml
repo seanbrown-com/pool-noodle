@@ -1,0 +1,30 @@
+# Optional third layer for a VM with two NVIDIA GPUs. Device numbers here
+# are VM-local. Inside the ML container, CUDA numbers visible GPUs from 0.
+services:
+  immich-machine-learning:
+    image: local/poolnoodle-ml:vm-cuda
+    pull_policy: never
+    build:
+      context: ../../machine-learning
+      args:
+        DEVICE: cuda
+    environment:
+      MACHINE_LEARNING_WORKERS: "2"
+      MACHINE_LEARNING_DEVICE_IDS: "0,1"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0", "1"]
+              capabilities: [gpu]
+  immich-server:
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
