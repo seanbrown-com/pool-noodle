@@ -1534,6 +1534,7 @@
   "home_video_events": "Events",
   "home_video_hide": "Hide video",
   "home_video_holidays": "Holidays",
+  "home_video_include_subfolders": "Include subfolders",
   "home_video_include_weaker_matches": "Include weaker matches",
   "home_video_no_locations": "No videos with a recorded location.",
   "home_video_no_tags": "No indexed video keywords yet. Run the Home videos indexer to populate this cloud.",

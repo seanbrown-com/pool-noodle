@@ -1,3 +1,4 @@
+import { videoRequest } from '#lib/gallery/home-videos/request.ts';
 import { Route } from '#lib/route.ts';
 import { createUrl } from '#lib/utils.ts';
 
@@ -7,7 +8,7 @@ export type CloudItem = Term & Box & { rotate: boolean; font: number; href: stri
 export type CloudLayout = { width: number; height: number; items: CloudItem[] };
 
 async function loadTerms(kind: 'words' | 'tags', signal: AbortSignal): Promise<Term[]> {
-  const response = await fetch(createUrl(`/home-videos/${kind}`), { signal });
+  const response = await fetch(createUrl(`/home-videos/${kind}`), videoRequest(signal));
   if (!response.ok) {
     throw new Error('Home video index unavailable');
   }

@@ -1544,6 +1544,7 @@
   "home_video_events": "活動",
   "home_video_hide": "隱藏影片",
   "home_video_holidays": "節日",
+  "home_video_include_subfolders": "包含子資料夾",
   "home_video_include_weaker_matches": "包含相關性較低的結果",
   "home_video_no_locations": "沒有附位置資訊的影片。",
   "home_video_no_tags": "尚無已索引的影片關鍵字。請執行家庭影片索引程式。",

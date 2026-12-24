@@ -26,6 +26,14 @@ Albums are snapshots of the loaded videos. They keep references to full videos, 
 
 Both clouds cover the collection independently of the current search. Hover over a term to see its count. Open a link in a new tab to keep the cloud open. The subtitle indexer maintains word counts as it saves and removes videos. On the first scan after upgrading it also counts existing captions, without having to transcribe them again. Home videos checks current access and file versions before displaying either cloud. It prepares both layouts in memory. Reload the page after making changes.
 
+## Folders and Live Photos on the web
+
+In **PoolNoodle → Folders**, choose a top-level folder and follow its subfolders. Use the breadcrumbs to go back up. Only directories with indexed, visible videos somewhere inside them appear. The browser never needs access to your NAS.
+
+Choose **⋮ → Create album** on a folder or beside its heading. Edit the suggested name and check the video count. **Include subfolders** starts checked when the folder contains subfolders. Clear it to use just the videos at that level. Select **Save** to open the album. You can find it again in **Albums**. This saves the current selection as an ordinary Immich album. New files added later stay in Folders until you add them to the album.
+
+PoolNoodle's web views hide video companions linked to Live Photos. In a video-only library, the web views also hide clips with a Live Photo pairing identifier and a duration of five seconds or less or no recorded duration. A short clip with no pairing evidence remains visible. If a known Live Photo still appears, check whether Immich has extracted its metadata. An export that removed the pairing identifier may be indistinguishable from a short recording. This filter leaves the files, regular Immich views and native TV app unchanged.
+
 ## Test locally with Docker
 
 Start Docker Desktop or a Docker Engine with Compose v2 and BuildKit. Run the following command from the repository root. The first build downloads images and compiles this checkout's server and web app inside Docker. It reuses the matching Gallery v6.0.0-rc.0 native runtime, plugins and CPU machine-learning image.

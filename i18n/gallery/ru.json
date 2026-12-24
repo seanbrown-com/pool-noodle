@@ -1531,6 +1531,7 @@
   "home_video_events": "События",
   "home_video_hide": "Скрыть видео",
   "home_video_holidays": "Праздники",
+  "home_video_include_subfolders": "Включить вложенные папки",
   "home_video_include_weaker_matches": "Показать менее точные совпадения",
   "home_video_no_locations": "Нет видео с данными о местоположении.",
   "home_video_no_tags": "Нет проиндексированных ключевых слов. Запустите индексацию домашних видео.",

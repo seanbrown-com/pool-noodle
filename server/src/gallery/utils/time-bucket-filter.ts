@@ -2,6 +2,7 @@ import { Expression, ExpressionBuilder, SelectQueryBuilder, SqlBool, sql } from 
 import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
+import { withHomeVideos } from 'src/gallery/utils/home-videos.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -104,6 +105,7 @@ export function withTimeBucketAssetFilters<O>(
 ): SelectQueryBuilder<DB, 'asset', O> {
   return (
     qb
+      .$call(withHomeVideos)
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
       .where('asset.deletedAt', options.isTrashed ? 'is not' : 'is', null)

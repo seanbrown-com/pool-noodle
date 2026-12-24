@@ -1,6 +1,7 @@
 <script lang="ts">
   import Poster from '#lib/gallery/home-videos/Poster.svelte';
   import { movieFilter, type Selection } from '#lib/gallery/home-videos/catalog.ts';
+  import { videoRequest } from '#lib/gallery/home-videos/request.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import {
@@ -41,7 +42,7 @@
     enabled: visible && album.assetCount > 0,
     queryFn: async ({ signal }) => {
       const orderBy = { field: SearchOrderField.LocalDateTime, direction: AssetOrder.Desc };
-      const { assets } = await searchAssets({ metadataSearchDto: { filter, size: 1, orderBy } }, { signal });
+      const { assets } = await searchAssets({ metadataSearchDto: { filter, size: 1, orderBy } }, videoRequest(signal));
       return assets.items[0]?.id ?? null;
     },
     staleTime: 60_000,
@@ -61,7 +62,7 @@
     let previous: string | undefined;
     const start = async () => {
       try {
-        const sample = await searchRandom({ randomSearchDto: { filter, size: 12 } }, { signal });
+        const sample = await searchRandom({ randomSearchDto: { filter, size: 12 } }, videoRequest(signal));
         if (signal.aborted) return;
         const ids = [...new Set([first, ...sample.map((asset) => asset.id)])];
         if (ids.length < 2) return;

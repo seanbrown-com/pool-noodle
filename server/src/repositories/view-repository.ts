@@ -3,6 +3,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
 import { folderPathMatch } from 'src/gallery/utils/folder-path.js';
+import { withHomeVideos } from 'src/gallery/utils/home-videos.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid, withExif } from 'src/utils/database.js';
@@ -29,6 +30,7 @@ export class ViewRepository {
   async getUniqueOriginalPaths(userId: string, hiddenScope?: TimelineHiddenScope, visibleSpaceIds?: string[]) {
     const results = await this.db
       .selectFrom('asset')
+      .$call(withHomeVideos)
       .select((eb) => eb.fn<string>('substring', ['asset.originalPath', eb.val('^(.*/)[^/]*$')]).as('directoryPath'))
       .distinct()
       .where((eb) => this.ownedOrSpaceAccessible(eb, userId, hiddenScope, visibleSpaceIds))

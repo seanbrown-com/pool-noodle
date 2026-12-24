@@ -47,6 +47,7 @@ import {
   uniqueTruthyIds,
   withAnyTagId,
 } from 'src/gallery/utils/database.js';
+import { withHomeVideos } from 'src/gallery/utils/home-videos.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
 import { isExpectedSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -1038,6 +1039,7 @@ export function searchAssetBuilder(kysely: Kysely<DB>, options: AssetSearchBuild
   return kysely
     .withPlugin(joinDeduplicationPlugin)
     .selectFrom('asset')
+    .$call(withHomeVideos)
     .$if(
       [topExif, ...branchExif].some((exif) => exif.length > 0),
       (qb) => qb.leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId'),

@@ -166,7 +166,7 @@ test('card options open the tag editor and hide through reversible Archive', asy
     getAssetInfo: () => ({ json: asset }),
     updateAsset: () => ({ json: { ...asset, visibility: AssetVisibility.Archive } }),
   });
-  const show = vi.spyOn(modalManager, 'show').mockResolvedValue(undefined);
+  const show = vi.spyOn(modalManager, 'show').mockResolvedValue(undefined as never);
   const refresh = vi.fn();
   await render(CardActions, { id: asset.id, refresh });
   await settle();

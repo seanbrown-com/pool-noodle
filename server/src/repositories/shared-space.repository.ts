@@ -12,6 +12,7 @@ import {
   VectorIndex,
 } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
+import { withHomeVideos } from 'src/gallery/utils/home-videos.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -2272,6 +2273,7 @@ export class SharedSpaceRepository {
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif
     // EXISTS and the lat/long join below both probe asset_exif by primary key, which is cheap.
     return searchAssetBuilderLegacy(this.db, without(options, ...assetFilterKeys))
+      .$call(withHomeVideos)
       .$call((qb) => withAssetFilter(qb, options))
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
       .where('asset_exif.latitude', 'is not', null)

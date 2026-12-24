@@ -6,6 +6,7 @@
   import Captions from '#lib/gallery/home-videos/Captions.svelte';
   import CardActions from '#lib/gallery/home-videos/CardActions.svelte';
   import Cloud from '#lib/gallery/home-videos/Cloud.svelte';
+  import FolderBrowser from '#lib/gallery/home-videos/FolderBrowser.svelte';
   import Poster from '#lib/gallery/home-videos/Poster.svelte';
   import RecordingTimeline from '#lib/gallery/home-videos/RecordingTimeline.svelte';
   import Tonight from '#lib/gallery/home-videos/Tonight.svelte';
@@ -27,6 +28,7 @@
     type Day,
     type EventKind,
   } from '#lib/gallery/home-videos/events.ts';
+  import { foldersQuery } from '#lib/gallery/home-videos/folders.ts';
   import { detectIndex, previewSource } from '#lib/gallery/home-videos/media.ts';
   import { links, sections, type Section } from '#lib/gallery/home-videos/navigation.ts';
   import { moveFocus } from '#lib/gallery/home-videos/remote.ts';
@@ -38,7 +40,7 @@
   import { Route } from '#lib/route.ts';
   import { getAssetPlaybackUrl } from '#lib/utils.ts';
   import { getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
-  import { Icon } from '@immich/ui';
+  import { Icon, modalManager } from '@immich/ui';
   import {
     mdiArrowLeft,
     mdiCakeVariantOutline,
@@ -74,7 +76,11 @@
   let searchBox = $state<HTMLInputElement>();
   const searching = $derived(section === 'search');
   const mapping = $derived(section === 'map' && !selection.locationIds);
-  const waiting = $derived(mapping || (searching && !selection.query));
+  let visibilityRevision = $state(0);
+  const inFolders = $derived(section === 'folders');
+  const folders = createQuery(() => ({ ...foldersQuery(visibilityRevision), enabled: inFolders }));
+  const trail = $derived(folders.data?.trail(selection.folder ?? '') ?? []);
+  const waiting = $derived(mapping || (searching && !selection.query) || (inFolders && !trail.at(-1)?.hasAssets));
   let mapBack = $state<HTMLButtonElement>();
   let indexed = $state(false);
   type Directory = 'people' | 'albums';
@@ -149,7 +155,6 @@
     );
   };
 
-  let visibilityRevision = $state(0);
   const refresh = (visibilityChanged: boolean) => {
     if (visibilityChanged) visibilityRevision++;
     void results.refetch();
@@ -206,6 +211,7 @@
     if (next.event) return 'events';
     if (next.favorites) return 'favorites';
     if (next.album) return 'albums';
+    if (next.folder !== undefined) return 'folders';
     if (next.people.length > 0) return 'people';
     if (next.tag) return 'tags';
     if (next.word) return 'words';
@@ -234,6 +240,7 @@
     expanded = false;
     screen.scrollTop = 0;
     if (target === 'people' || target === 'albums') return openDirectory(target);
+    if (target === 'folders') return openFolder();
     if (target === 'timeline') return openTimeline();
     if (target === 'events') return selectEvent(selection.event ?? 'birthdays');
     if (target === 'favorites') return browse({ ...recent, favorites: true }, $t('favorites'));
@@ -268,6 +275,13 @@
   const openTimeline = (day?: string, year?: number) => {
     browse({ ...recent, day, year, ascending: panel === 'timeline' && selection.ascending }, day ?? year?.toString());
     panel = 'timeline';
+  };
+
+  const openFolder = async (folder = '') => {
+    browse({ ...recent, folder });
+    await tick();
+    screen.scrollTop = 0;
+    screen.querySelector<HTMLElement>('[data-folder-heading]')?.focus({ preventScroll: true });
   };
 
   const openDirectory = async (view: Directory, multiple = false) => {
@@ -358,18 +372,20 @@
       event.preventDefault();
       return;
     }
-    if (event.defaultPrevented || !screen) {
+    if (event.defaultPrevented || !screen || modalManager.isOpen()) {
       return;
     }
     if (
       ['Escape', 'BrowserBack', 'GoBack'].includes(event.key) &&
-      (playing || panel || detail || selection.locationIds)
+      (playing || panel || detail || selection.locationIds || inFolders)
     ) {
       event.preventDefault();
       if (playing) {
         void close();
       } else if (picking && panel === 'people') {
         picking = undefined;
+      } else if (inFolders && selection.folder) {
+        void openFolder(trail.at(-2)?.path);
       } else if (selection.locationIds && !panel) {
         void navigate('map');
         focusLink();
@@ -482,6 +498,21 @@
           />
           <button type="submit" aria-label={$t('home_video_submit')}><Icon icon={mdiMagnify} size="22" /></button>
         </form>
+      {/if}
+      {#if inFolders}
+        {#if folders.isError}
+          <p role="alert">{$t('failed_to_load_folder')}</p>
+          <button type="button" onclick={() => folders.refetch()}>{$t('retry')}</button>
+        {:else if folders.isPending}
+          <p>{$t('loading')}</p>
+        {:else}
+          <FolderBrowser
+            roots={folders.data.roots}
+            {trail}
+            open={openFolder}
+            viewAlbum={(album) => void openVideos({ ...recent, album })}
+          />
+        {/if}
       {/if}
       {#if section === 'map'}
         <div class="video-map" hidden={!mapping}>
@@ -695,13 +726,15 @@
             <button type="button" onclick={() => playAll(true)}>
               <Icon icon={mdiShuffle} size="24" />{$t('home_video_shuffle_all')}
             </button>
-            <button
-              type="button"
-              aria-expanded={panel === 'save'}
-              onclick={() => (panel = panel === 'save' ? undefined : 'save')}
-            >
-              {$t('create_album')}
-            </button>
+            {#if !inFolders}
+              <button
+                type="button"
+                aria-expanded={panel === 'save'}
+                onclick={() => (panel = panel === 'save' ? undefined : 'save')}
+              >
+                {$t('create_album')}
+              </button>
+            {/if}
           {/if}
         </section>
         {#if panel === 'save'}

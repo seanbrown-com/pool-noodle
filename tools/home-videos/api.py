@@ -31,7 +31,11 @@ def session(request: Request):
     token = request.cookies.get("immich_access_token")
     if not token or any(not 33 <= ord(c) <= 126 or c in ';,"' for c in token):
         raise HTTPException(401)
-    yield from authenticated({"cookie": "immich_access_token=" + token})
+    headers = {"cookie": "immich_access_token=" + token}
+    # Recheck the same web-only exclusions when resolving cloud and speech hits.
+    if request.headers.get("x-poolnoodle-web") == "1":
+        headers["x-poolnoodle-web"] = "1"
+    yield from authenticated(headers)
 
 
 def authenticated(headers):

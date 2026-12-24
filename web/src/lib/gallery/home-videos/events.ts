@@ -1,3 +1,4 @@
+import { videoRequest } from '#lib/gallery/home-videos/request.ts';
 import { AssetTypeEnum, AssetVisibility, TimeBucketSize, getTimeBuckets } from '@immich/sdk';
 
 // Conservative SigLIP2 cutoffs. Event views should be allowed to return zero videos.
@@ -20,7 +21,7 @@ export async function recordedDays(signal: AbortSignal): Promise<Day[]> {
       withSharedSpaces: true,
       withPartners: true,
     },
-    { signal },
+    videoRequest(signal),
   );
   return buckets
     .filter(({ count }) => count > 0)

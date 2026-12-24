@@ -25,6 +25,14 @@ The default grid opens without a date strip. Only the Timeline control opens it.
 
 Album covers query one recent video per visible tile. After a short hover the standard random search samples up to twelve videos using the same album, timeline visibility and online filters as the detail grid. The next still fades in after it loads. Leaving cancels the pending request and timer. Reduced motion keeps the original cover. Clients and servers keep using the existing Immich API. No database or sync changes are needed.
 
+## Web folders and Live Photos
+
+The web sidebar loads the viewer's existing unique folder paths on demand and builds the directory tree locally. It skips empty mount prefixes through `/mnt/home-videos` and preserves intermediate directories. Structured search limits the grid to immediate children. A literal path check also distinguishes names that differ only in case or accents. The album dialog follows every cursor before enabling Save and optionally includes descendants. It creates an ordinary album through the existing mutation and opens the result. The album is a snapshot. No file moves, folder watchers or new access grants are involved.
+
+Only PoolNoodle web requests send `X-PoolNoodle-Web: 1`. The companion API forwards that opt-in for its existing visibility checks. The SQL filter narrows the viewer's results before pagination, grouping, map selection and sampling. It excludes a video linked from a live still belonging to the same owner. A video-only import can lack the still, so a nonempty `asset_exif.livePhotoCID` also excludes videos lasting at most five seconds or with unknown duration. This keeps unmarked short recordings and longer unpaired recordings with group metadata. The indexer, native clients and ordinary Immich requests retain their previous behavior. Older servers ignore the header and lack these exclusions. There is no schema or response change.
+
+Against `refs/upstream/v4.0.0`, the import and hook increase `server/src/utils/database.ts` from 217 to 219 inserted lines with 39 deletions, and `server/src/repositories/view-repository.ts` from 89 to 91 inserted lines with 25 deletions. The remaining changes are in fork files.
+
 ## Events and dates
 
 The day histogram uses video-only timeline buckets across all pages. Each bar represents a day with recordings. For an exact date, metadata search widens the UTC interval by the possible time zone offsets and checks each result's local date. Holidays adds recordings on July 4, the fourth Thursday in November, Gregorian Easter, Christmas Eve and Christmas Day, New Year's Eve and Day, Halloween, Valentine's Day, Memorial Day and Labor Day. It also uses strong holiday scene matches. Birthdays includes exact birthday subtitle matches. Multiple sources contribute only one card per asset. Empty date sets never expand to the whole collection. Recitals uses a separate school recital prompt and a 0.89 distance ceiling.

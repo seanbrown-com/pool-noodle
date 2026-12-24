@@ -7,16 +7,10 @@ import {
   recordedDays,
   type EventKind,
 } from '#lib/gallery/home-videos/events.ts';
+import { directoryFilter, inFolder, onlineVideos } from '#lib/gallery/home-videos/folders.ts';
+import { videoHeaders, videoRequest } from '#lib/gallery/home-videos/request.ts';
 import { createUrl } from '#lib/utils.ts';
-import {
-  AssetOrder,
-  AssetTypeEnum,
-  AssetVisibility,
-  SearchOrderField,
-  searchAssets,
-  searchSmart,
-  type SearchFilter,
-} from '@immich/sdk';
+import { AssetOrder, AssetTypeEnum, SearchOrderField, searchAssets, searchSmart, type SearchFilter } from '@immich/sdk';
 import { infiniteQueryOptions } from '@tanstack/svelte-query';
 import { shuffle } from 'lodash-es';
 
@@ -45,6 +39,7 @@ export type Selection = {
   people: string[];
   album?: string;
   favorites?: boolean;
+  folder?: string;
   year?: number;
   day?: string;
   ascending: boolean;
@@ -65,9 +60,8 @@ export const movieFilter = (selection: Selection): SearchFilter => {
   const { people, album } = selection;
   const dates = buildFilterContext(videoDates(selection));
   return {
-    type: { eq: AssetTypeEnum.Video },
-    visibility: { eq: AssetVisibility.Timeline },
-    isOffline: { eq: false },
+    ...onlineVideos,
+    ...(selection.folder && { originalPath: directoryFilter(selection.folder) }),
     ...(selection.mode === 'description' && selection.query && { description: { like: selection.query } }),
     ...(selection.mode === 'ocr' && selection.query && { ocr: { matches: selection.query } }),
     ...(selection.recent && { takenAt: selection.recent }),
@@ -97,7 +91,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
           orderBy: { field: SearchOrderField.LocalDateTime, direction: AssetOrder.Desc },
         },
       },
-      { signal },
+      videoRequest(signal),
     );
     const end = start + batch.length;
     return {
@@ -132,7 +126,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
     const speech = mode === 'speech';
     const response = await fetch(createUrl(speech ? '/home-videos/speech' : '/home-videos/scenes'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...videoHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify(
         speech
           ? { phrase: query, before: cursor, word: selection.word }
@@ -191,7 +185,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
             cursor: next?.dates,
           },
         },
-        { signal },
+        videoRequest(signal),
       );
       for (const asset of assets.items) {
         const date = asset.localDateTime.slice(0, 10);
@@ -204,7 +198,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
   if (spoken && (!cursor || next?.speech)) {
     const response = await fetch(createUrl('/home-videos/speech'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...videoHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({ phrase: 'birthday', word: true, before: next?.speech }),
       signal,
     });
@@ -219,11 +213,12 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
     const maxDistance = event && !selection.weaker ? events[event].distance : mode === 'smart' ? 0.93 : undefined;
     const { assets } =
       event || mode === 'smart'
-        ? await searchSmart({ smartSearchDto: { ...options, query, maxDistance } }, { signal })
-        : await searchAssets({ metadataSearchDto: { ...options, orderBy } }, { signal });
+        ? await searchSmart({ smartSearchDto: { ...options, query, maxDistance } }, videoRequest(signal))
+        : await searchAssets({ metadataSearchDto: { ...options, orderBy } }, videoRequest(signal));
     for (const asset of assets.items) {
       const date = asset.localDateTime.slice(0, 10);
       if (
+        (!selection.folder || inFolder(asset, selection.folder)) &&
         (!selection.day || date === selection.day) &&
         (!selection.season || inSeason(date, new Date(selection.season)))
       )

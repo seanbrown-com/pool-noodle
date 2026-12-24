@@ -1531,6 +1531,7 @@
   "home_video_events": "Eventi",
   "home_video_hide": "Nascondi video",
   "home_video_holidays": "Festività",
+  "home_video_include_subfolders": "Includi sottocartelle",
   "home_video_include_weaker_matches": "Includi risultati meno pertinenti",
   "home_video_no_locations": "Nessun video con posizione registrata.",
   "home_video_no_tags": "Nessuna parola chiave indicizzata. Avvia l’indicizzazione dei video di famiglia.",

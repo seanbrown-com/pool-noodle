@@ -274,6 +274,19 @@ class HomeVideoTests(unittest.TestCase):
                 browser.cookies.set("immich_access_token", "another")
                 self.assertEqual(browser.get(path, headers=headers).status_code, 401)
 
+    def test_only_web_browsing_forwards_video_filter(self):
+        with TestClient(api.app) as browser, patch.object(api, "authenticated", return_value=[None]) as auth:
+            browser.cookies.set("immich_access_token", "session")
+            for marker in ("1", "0", None):
+                headers = {"x-unrelated": "ignored"}
+                if marker:
+                    headers["x-poolnoodle-web"] = marker
+                self.assertEqual(browser.get(api.ROOT + "/status", headers=headers).status_code, 200)
+                expected = {"cookie": "immich_access_token=session"}
+                if marker == "1":
+                    expected["x-poolnoodle-web"] = marker
+                auth.assert_called_with(expected)
+
     def test_session_required_no_key_or_shared_link_fallback(self):
         with TestClient(api.app) as browser:
             self.assertEqual(browser.get(api.ROOT + "/status?key=share", headers={"x-api-key": "worker"}).status_code, 401)

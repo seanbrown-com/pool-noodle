@@ -1533,6 +1533,7 @@
   "home_video_events": "Ereignisse",
   "home_video_hide": "Video ausblenden",
   "home_video_holidays": "Feiertage",
+  "home_video_include_subfolders": "Unterordner einbeziehen",
   "home_video_include_weaker_matches": "Weniger passende Treffer einbeziehen",
   "home_video_no_locations": "Keine Videos mit Standortdaten.",
   "home_video_no_tags": "Noch keine Video-Schlagwörter vorhanden. Starte die Indexierung der Heimvideos.",

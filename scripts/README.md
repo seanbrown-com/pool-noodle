@@ -16,11 +16,11 @@ apt-get install -y git ca-certificates util-linux curl nano
 docker info >/dev/null
 docker compose version
 docker buildx version
-git clone --branch codex/home-videos https://github.com/seanbrown-com/pool-noodle.git /opt/poolnoodle
+git clone --branch main https://github.com/seanbrown-com/pool-noodle.git /opt/poolnoodle
 cd /opt/poolnoodle
 ```
 
-Use an empty destination. If the guest already has a clone of this branch from before the scripts were published, run `git pull --ff-only origin codex/home-videos` in that clean checkout first.
+Use an empty destination. If the guest already has a clone of this branch from before the scripts were published, run `git pull --ff-only origin main` in that clean checkout first.
 
 ## 2. Choose one first deployment
 
@@ -125,10 +125,10 @@ Finish any active indexing run and [back up the database and volumes](../tools/h
 
 ```bash
 cd /opt/poolnoodle
-./scripts/update.sh codex/home-videos
+./scripts/update.sh main
 ```
 
-Use a trusted branch name from `origin` in place of `codex/home-videos`, or run `./scripts/update.sh` to follow the currently checked-out branch. The selected branch must contain the deployment scripts and compatible Compose files. The updater fetches its head, switches branches if needed, fast-forwards an existing branch, and runs the **new checkout's** deploy script. It refuses local changes, missing deployment files and divergent commits. It never resets a branch or deletes volumes.
+If you originally cloned `codex/home-videos`, the command above switches that checkout to `main` in place. For a different deployment branch, use its trusted name from `origin` in place of `main`, or run `./scripts/update.sh` to follow the currently checked-out branch. The selected branch must contain the deployment scripts and compatible Compose files. The updater fetches its head, switches branches if needed, fast-forwards an existing branch, and runs the **new checkout's** deploy script. It refuses local changes, missing deployment files and divergent commits. It never resets a branch or deletes volumes.
 
 The server keeps the same project name, paths, GPU settings and volumes. To change settings, edit `~/.config/poolnoodle/server.env` using one unquoted `KEY=value` per line. `POOLNOODLE_MEDIA_MOUNTS` accepts `root` for a mounted media directory, a positive count for read-only child mounts or `0` for a local folder. Use `./scripts/deploy.sh` with no arguments to rebuild the checked-out revision using the saved settings.
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { videoRequest } from '#lib/gallery/home-videos/request.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { MapMediaType, getFilteredMapMarkers } from '@immich/sdk';
@@ -8,7 +9,8 @@
   const LazyMap = lazyComponent(() => import('#lib/components/shared-components/map/Map.svelte'));
   const markers = createQuery(() => ({
     queryKey: ['home-video-map', revision],
-    queryFn: ({ signal }) => getFilteredMapMarkers({ $type: MapMediaType.Video, withSharedSpaces: true }, { signal }),
+    queryFn: ({ signal }) =>
+      getFilteredMapMarkers({ $type: MapMediaType.Video, withSharedSpaces: true }, videoRequest(signal)),
     retry: false,
     gcTime: 0,
   }));

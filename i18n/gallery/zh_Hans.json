@@ -1546,6 +1546,7 @@
   "home_video_events": "活动",
   "home_video_hide": "隐藏视频",
   "home_video_holidays": "节日",
+  "home_video_include_subfolders": "包含子文件夹",
   "home_video_include_weaker_matches": "包含相关性较低的结果",
   "home_video_no_locations": "没有带位置信息的视频。",
   "home_video_no_tags": "还没有已索引的视频关键词。请运行家庭视频索引程序。",
