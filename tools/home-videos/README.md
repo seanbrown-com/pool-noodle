@@ -1,6 +1,6 @@
 # PoolNoodle for a NAS and Android Fire TV
 
-In Immich, open **Explore** and select **PoolNoodle →** or visit `/tv`. See [Proxmox and RTX setup](PROXMOX.md) and [Android TV release and Fire Stick installation](FIRE-TV.md). Try one small folder before scanning a multi-terabyte collection. The [Android TV fork](https://github.com/seanbrown-com/PoolNoodle-Android-TV/tree/codex/video-captions) reads the same PoolNoodle albums as the web app.
+In Immich, open **Explore** and select **PoolNoodle →** or visit `/tv`. See [server deployment and updates](../../scripts/README.md), [Proxmox and RTX setup](PROXMOX.md) and [Android TV release and Fire Stick installation](FIRE-TV.md). Try one small folder before scanning a multi-terabyte collection. The [Android TV fork](https://github.com/seanbrown-com/PoolNoodle-Android-TV/tree/codex/video-captions) reads the same PoolNoodle albums as the web app.
 
 | What you want | Where to start |
 | --- | --- |
@@ -68,51 +68,9 @@ docker compose -f tools/home-videos/local.yaml stop
 docker compose -f tools/home-videos/local.yaml up -d --wait
 ```
 
-## Prepare a separate NAS deployment
+## Deploy on a NAS, LXC or VM
 
-These steps target a fresh deployment from this checkout. Run the commands from the repository root in Bash. For an existing installation, review the version and database upgrade path, back up the database and configuration and test separately first. The base Compose file uses fixed container names and publishes port 2283. Avoid starting a second stack with conflicting names or storage.
-
-If you are transferring the initial local changes to a separate home server, copy `pool-noodle-home-videos.patch` there. In a fresh full clone, apply the patch to the matching base using the commands below. Skip this step if your checkout already contains Home videos.
-
-```bash
-git clone https://github.com/seanbrown-com/pool-noodle.git
-cd pool-noodle
-git switch -c codex/home-videos 7f9e991bb29199123c5baa805c7abdcfc4fb6cbe
-git apply --check ../pool-noodle-home-videos.patch
-git apply ../pool-noodle-home-videos.patch
-```
-
-1. Mount the NAS on the Docker host. Set the share to read-only where possible. Keep a separate backup of your originals. Check that the mount is live before a scan, especially after a reboot.
-2. Use Docker with Compose v2 and BuildKit, Git with release tags, Bash, GNU sed, coreutils, tar, Node.js, jq and ImageMagick. On macOS the build helper looks for Homebrew's GNU sed and coreutils. It applies PoolNoodle's release branding in a temporary copy, then builds matching local server and CPU machine-learning images. Allow room for the temporary source tree and Docker build cache.
-3. Prepare a private `docker/.env` and adjust the storage and password settings. The example below preserves any existing file.
-
-```bash
-test -f docker/.env || cp docker/example.env docker/.env
-FORK_VERSION=v6.0.0-rc.0 bash tools/home-videos/build.sh
-```
-
-The version above matches the latest release tag reachable from this patch's base. For a later tagged checkout, omit the override to use Git's version detection. Set these values in `docker/.env` using your real host paths. Keep `DB_DATA_LOCATION` on local storage. Set a strong, unique alphanumeric `DB_PASSWORD` before the first startup. The overlay selects the two local images regardless of the sample `IMMICH_VERSION`.
-
-```dotenv
-HOME_VIDEO_PATH=/srv/nas/family-movies
-UPLOAD_LOCATION=/srv/gallery/data
-DB_DATA_LOCATION=/srv/gallery/postgres
-HOME_VIDEO_BIND=127.0.0.1
-```
-
-`HOME_VIDEO_PATH` becomes `/mnt/home-videos` read-only inside PoolNoodle and the batch worker. The worker runs as UID/GID 10001. Give it read and directory traversal access to the mounted videos. The host path must exist. Keep the upload, database and cache paths outside the library.
-
-```bash
-gallery_compose() {
-  docker compose --env-file docker/.env -f docker/docker-compose.yml \
-    -f tools/home-videos/compose.yaml "$@"
-}
-gallery_compose --profile index config --quiet
-gallery_compose up -d --build
-gallery_compose ps
-```
-
-Open [the local gateway](http://127.0.0.1:2284) on the server. For other devices, point a trusted HTTPS reverse proxy at this gateway, forwarding the whole site including WebSockets. Use a hostname and certificate the sticks trust. Keep PoolNoodle's original port 2283 behind the firewall. It bypasses the caption and preview service. The gateway binds to loopback by default. A proxy running on another machine needs a reachable, protected bind address. Keep the worker and its database private.
+Follow the [server deployment guide](../../scripts/README.md) from inside the Linux guest. It covers cloning, initial configuration, GPU selection, backups and branch updates. The server scripts use the `poolnoodle` Compose project and expose the library read-only at `/mnt/home-videos`. Give the indexer user (UID and GID 10001) read and directory traversal access on the NAS. The local test and the separate `docker/docker-compose.yml` deployment have different volume names.
 
 ## Scan a sample
 
@@ -125,14 +83,10 @@ In **Administration → External Libraries** create a library for the intended o
 
 ## Add previews and spoken-word search
 
-In the library owner's account, create a dedicated API key limited to `user.read`, `asset.read` and `asset.view`. Use the same Bash session as above. Only the one-shot indexer receives the key. Keep it out of `docker/.env`, source control and the TV.
+In the library owner's account, create a dedicated API key limited to `user.read`, `asset.read` and `asset.view`. Run this from the server checkout. The script prompts for the key and passes it only to the one-shot indexer. Keep it out of Git, shell history and the TV.
 
 ```bash
-read -rs -p 'PoolNoodle indexer API key: ' GALLERY_API_KEY
-echo
-export GALLERY_API_KEY
-gallery_compose run --rm --build -e GALLERY_API_KEY home-video-indexer --limit 10
-unset GALLERY_API_KEY
+./scripts/poolnoodle-compose.sh index --limit 10
 ```
 
 ### Automatic scene keywords

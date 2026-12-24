@@ -1,0 +1,22 @@
+# Layer over local.yaml and proxmox.yaml for one shared GPU in an LXC.
+# Use this instead of the two-device VM override (proxmox.cuda.yaml).
+services:
+  immich-server:
+    devices:
+      - "nvidia.com/gpu=0"
+  immich-machine-learning:
+    image: local/poolnoodle-ml:lxc-cuda
+    pull_policy: never
+    build:
+      context: ../../machine-learning
+      args:
+        DEVICE: cuda
+    devices:
+      - "nvidia.com/gpu=0"
+    environment:
+      MACHINE_LEARNING_WORKERS: "1"
+      MACHINE_LEARNING_DEVICE_IDS: "0"
+      MACHINE_LEARNING_REQUEST_THREADS: "1"
+      # Load on demand and release idle models on the shared card.
+      MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: !reset null
+      MACHINE_LEARNING_MODEL_TTL: "120"

@@ -1,4 +1,4 @@
-# Layer over local.yaml in a dedicated VM. Keep the gateway on loopback by
+# Layer over local.yaml in a dedicated VM or LXC. Keep the gateway on loopback by
 # default. See PROXMOX.md before publishing it on a private interface.
 services:
   database:
@@ -11,6 +11,12 @@ services:
     restart: unless-stopped
   home-video-api:
     restart: unless-stopped
+    healthcheck:
+      # This endpoint requires a session, even before the first import.
+      test: ["CMD", "python", "-c", "import httpx, sys; sys.exit(httpx.get('http://127.0.0.1:8000/api/home-videos/status').status_code != 401)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
   home-video-gateway:
     restart: unless-stopped
     ports: !override

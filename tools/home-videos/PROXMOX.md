@@ -1,8 +1,10 @@
-# Run Immich and PoolNoodle in a Proxmox VM
+# Run Immich and PoolNoodle on Proxmox
+
+**Already have an LXC with Docker, read-only NAS mounts and a shared GPU?** Go straight to the [server deployment guide](../../scripts/README.md). It includes an LXC preset for one CDI GPU, four media mounts and a separate transcode volume. The PCI passthrough instructions below are for dedicated VM GPUs.
 
 This guide sets up a **new, separate server** for an existing video library on a NAS. Immich owns accounts, the database, decoding and media access. In **Explore**, select **PoolNoodle →** to open the video interface at `/tv`. Phones and the [TV app](FIRE-TV.md) use the same gateway. All application services run in Docker inside the VM.
 
-The example assumes a dedicated Ubuntu Server 24.04 LTS x86-64 VM, two RTX 3060s and a read-only NFS export. The example IP addresses are placeholders. Substitute your own throughout. Start with a small folder and keep the original Mac stack until you have checked the new server. This procedure does not carry over your existing accounts, manual tags, people names, favorites or index. To keep them, restore a consistent backup of the existing stack before importing any videos. Never connect two live stacks to the same database or index.
+The example assumes a dedicated Ubuntu Server 24.04 LTS x86-64 VM, two RTX 3060s and a read-only NFS export. The example IP addresses are placeholders. Substitute your own throughout. Start with a small folder and keep any original installation until you have checked the new server. This procedure does not carry over your existing accounts, manual tags, people names, favorites or index. To keep them, restore a consistent backup of the existing stack before importing any videos. Never connect two live stacks to the same database or index.
 
 ## 1. Plan the VM and storage
 
@@ -39,11 +41,11 @@ proxmox-boot-tool status
 
 ## 3. Mount the existing videos in Ubuntu
 
-Run all remaining server commands in the **Ubuntu VM**, in Bash, as your normal sudo-capable user. The Mac copy step is labeled separately.
+Run all remaining server commands in the **Ubuntu VM**, in Bash, as your normal sudo-capable user.
 
 ```bash
 sudo apt update
-sudo apt install -y ca-certificates curl gnupg git rsync nfs-common pciutils qemu-guest-agent
+sudo apt install -y ca-certificates curl gnupg git util-linux nfs-common pciutils qemu-guest-agent
 sudo systemctl enable --now qemu-guest-agent
 sudo mkdir -p /srv/videos
 sudoedit /etc/fstab
@@ -134,112 +136,54 @@ sudo docker run --rm --gpus all ubuntu:24.04 nvidia-smi -L
 
 The last command should list the same GPUs as the guest. Resolve missing devices here before building the stack. See [NVIDIA’s sample workload](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/sample-workload.html).
 
-## 6. Transfer the exact source you tested
+## 6. Clone PoolNoodle inside the guest
 
-A GitHub clone only includes pushed commits. This Mac checkout includes local changes. From **Terminal on the Mac**, use a fresh destination directory to include those changes without shipping videos, local keys or built APKs. Replace `vmuser@192.168.1.60` with your VM login.
+The following example uses a root shell inside the Ubuntu VM for Docker access. Use the same account for later maintenance. On subsequent logins, run `sudo -i` and `cd /opt/poolnoodle` again. All application builds run in Docker.
 
 ```bash
-cd ~/Documents/git/seanbrown-com/pool-noodle
-VM=vmuser@192.168.1.60
-ssh "$VM" 'mkdir -p ~/pool-noodle'
-rsync -az --exclude='.git' --exclude='.env*' --exclude='.npmrc' \
-  --exclude='*.key' --exclude='*.pem' --exclude='*.p12' --exclude='*.keystore' \
-  --exclude='*.jks' --exclude='local.properties' --exclude='key.properties' \
-  --exclude='google-services.json' --exclude='GoogleService-Info.plist' \
-  --exclude='node_modules/' --exclude='.pnpm-store/' --exclude='.vitest/' \
-  --exclude='.svelte-kit/' --exclude='dist/' --exclude='build/' \
-  --exclude='i18n/gallery/merged/' --exclude='tools/home-videos/downloads/' \
-  --exclude='tools/home-videos/samples/' --exclude='*.log' \
-  package.json pnpm-workspace.yaml pnpm-lock.yaml .pnpmfile.cjs patches branding \
-  packages i18n server web mobile native machine-learning tools "$VM:pool-noodle/"
+sudo -i
+git clone --branch codex/home-videos https://github.com/seanbrown-com/pool-noodle.git /opt/poolnoodle
+cd /opt/poolnoodle
 ```
 
-Back in the **VM**, confirm the fork and both overlays arrived. The local build applies branding inside the image. No host Node, Python, FFmpeg or Gradle installation is needed.
+## 7. Build and start the VM stack
+
+For the VM from steps 1–5, use the two-GPU preset below. Omit `--gpu cuda` for a CPU-only build. A single GPU exposed through Docker CDI uses `--gpu cdi`. See [other layouts](../../scripts/README.md#2-choose-one-first-deployment) for the LXC preset and separate transcode storage.
 
 ```bash
-cd ~/pool-noodle
-ls tools/home-videos/{Dockerfile.local,local.yaml,proxmox.yaml,proxmox.cuda.yaml}
-ls web/src/lib/gallery/home-videos/{CardActions,PoolNoodleLink}.svelte
-mkdir -p ~/.config/poolnoodle
-chmod 700 ~/.config/poolnoodle
-cat > ~/.config/poolnoodle/server.env <<'EOF'
-POOLNOODLE_MEDIA_PATH=/srv/videos
-POOLNOODLE_BIND=127.0.0.1
-EOF
-chmod 600 ~/.config/poolnoodle/server.env
+./scripts/deploy.sh --media /srv/videos --mounted --gpu cuda
 ```
 
-## 7. Configure the stack and GPUs
+The script uses [local.yaml](local.yaml) and [proxmox.yaml](proxmox.yaml) with project name `poolnoodle`. The [two-GPU overlay](proxmox.cuda.yaml) builds ML from this checkout with `DEVICE=cuda`, runs two workers on cards 0 and 1, and exposes card 0 to the server for NVENC. The script saves settings under `~/.config/poolnoodle/server.env`. After the first configuration, run `./scripts/deploy.sh` without arguments to rebuild. The separate `docker/docker-compose.yml` setup has different settings and volume names.
 
-The examples use [local.yaml](local.yaml) for the self-contained server, Postgres, Valkey, application workers and Caddy, plus [proxmox.yaml](proxmox.yaml) for VM restarts and gateway binding. The optional [CUDA overlay](proxmox.cuda.yaml) builds this checkout’s own ML image with `DEVICE=cuda`. Use this file set consistently. The separate `docker/docker-compose.yml` deployment has different settings and volume names.
-
-The supplied GPU configuration assumes **two visible cards**, numbered 0 and 1 by `nvidia-smi` in the VM. For one card set the ML service’s `device_ids` to `["0"]`, `MACHINE_LEARNING_WORKERS` to `"1"` and `MACHINE_LEARNING_DEVICE_IDS` to `"0"`. To add a third card use `["0","1","2"]`, `"3"` and `"0,1,2"`. Docker’s IDs select physical devices in the VM. The ML worker IDs are the indices *inside* its container. For example, if you expose only VM card 1 to ML, its first internal index is 0. Set the separate server reservation to a valid VM GPU for NVENC. See [Docker GPU reservations](https://docs.docker.com/compose/how-tos/gpu-support/) and [NVIDIA driver capabilities](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/docker-specialized.html).
-
-Create a shortcut that keeps the project name and volumes stable between shells. For CPU-only operation change `cuda` to `cpu` on the first line.
+## 8. Verify the gateway and GPU access
 
 ```bash
-echo cuda > ~/.config/poolnoodle/mode
-cat > ~/.config/poolnoodle/commands.sh <<'EOF'
-pool_compose() {
-  local base="$HOME/pool-noodle/tools/home-videos"
-  local -a files=(-f "$base/local.yaml" -f "$base/proxmox.yaml")
-  local -a privilege=(sudo)
-  if [[ $(cat "$HOME/.config/poolnoodle/mode") == cuda ]]; then
-    files+=(-f "$base/proxmox.cuda.yaml")
-  fi
-  if [[ -n ${GALLERY_API_KEY:-} ]]; then
-    privilege+=(--preserve-env=GALLERY_API_KEY)
-  fi
-  "${privilege[@]}" docker compose -p poolnoodle \
-    --env-file "$HOME/.config/poolnoodle/server.env" "${files[@]}" "$@"
-}
-pool_index() (
-  mountpoint -q /srv/videos || { echo 'Mount the NAS first.' >&2; exit 1; }
-  sudo -v || exit 1
-  read -rsp 'Library owner API key: ' GALLERY_API_KEY
-  echo
-  [[ -n "$GALLERY_API_KEY" ]] || exit 1
-  export GALLERY_API_KEY
-  pool_compose run --rm --no-deps -e GALLERY_API_KEY home-video-indexer "$@"
-)
-EOF
-source ~/.config/poolnoodle/commands.sh
-pool_compose --profile index config --quiet
-pool_compose --profile index config --services
-```
-
-Run `source ~/.config/poolnoodle/commands.sh` again in each new Bash shell. Check that `home-video-indexer` appears with the index profile. The first start creates a database password in the private `credentials` volume.
-
-## 8. Build, start and verify the gateway
-
-```bash
-mountpoint -q /srv/videos && pool_compose --profile index build
-pool_compose up -d --no-build --wait --wait-timeout 900
-pool_compose ps -a
+./scripts/poolnoodle-compose.sh ps -a
 curl -fsS http://127.0.0.1:2284/api/server/ping
-pool_compose run --rm --no-deps --entrypoint sh home-video-indexer \
+./scripts/poolnoodle-compose.sh run --rm --no-deps --entrypoint sh home-video-indexer \
   -c 'id && find /mnt/home-videos -type f -readable -print -quit'
 ```
 
-Stop at a failed step and inspect `pool_compose logs --tail=100`. The ping should return `{"res":"pong"}`. The one-shot `db-password` service should exit successfully. The indexer runs on demand. Wait for initial model downloads. Check the selected directory contains your own files, and check the read-only bind in `pool_compose config`.
+Stop at a failed step and inspect `./scripts/poolnoodle-compose.sh logs --tail=100`. The ping should return `{"res":"pong"}`. The one-shot `db-password` service should exit successfully. The indexer runs on demand. Wait for initial model downloads. Check the selected directory contains your own files, and check the read-only bind in `./scripts/poolnoodle-compose.sh config`.
 
 **For CUDA**, run these additional checks with the services running.
 
 ```bash
-pool_compose exec immich-machine-learning nvidia-smi -L
-pool_compose exec immich-machine-learning python -c \
+./scripts/poolnoodle-compose.sh exec immich-machine-learning nvidia-smi -L
+./scripts/poolnoodle-compose.sh exec immich-machine-learning python -c \
   'import onnxruntime as ort; print(ort.get_available_providers())'
-pool_compose exec immich-server nvidia-smi -L
-pool_compose logs --tail=100 immich-machine-learning
+./scripts/poolnoodle-compose.sh exec immich-server nvidia-smi -L
+./scripts/poolnoodle-compose.sh logs --tail=100 immich-machine-learning
 ```
 
 Look for `CUDAExecutionProvider`, two cards in ML and one card in the server. Provider availability alone cannot prove a job ran on GPU. While processing several videos, run `watch -n 2 nvidia-smi` in another VM terminal. Check per-card memory, utilization and logs for fallback or library load errors. Use `Ctrl+C` to stop watching.
 
 ## 9. Create the owner account and enable home access
 
-1. Keep the initial admin setup private. On the Mac run `ssh -N -L 12284:127.0.0.1:2284 vmuser@192.168.1.60`. Leave the SSH session open and visit [the forwarded setup page](http://127.0.0.1:12284). Create the administrator and, if desired, a separate library owner. Save the owner’s credentials.
+1. Keep the initial admin setup private. From a client with SSH access to the VM, run `ssh -N -L 12284:127.0.0.1:2284 vmuser@192.168.1.60`. Leave the SSH session open and visit [the forwarded setup page](http://127.0.0.1:12284). Create the administrator and, if desired, a separate library owner. Save the owner’s credentials.
 2. Prefer a trusted HTTPS reverse proxy on this VM forwarding **the entire site**, including WebSockets, to `http://127.0.0.1:2284`. Use a hostname and certificate trusted by the phones and TVs. Keep the loopback setting for this option. Another option is an existing LAN proxy pointing to the private address in the next step, with access restricted to that proxy.
-3. For a direct trusted-LAN test, allow TCP 2284 only from your home subnet in the Proxmox firewall before changing the binding. Edit `~/.config/poolnoodle/server.env` and set `POOLNOODLE_BIND=192.168.1.60` to **the VM’s reserved LAN address**. Run `pool_compose up -d --no-deps home-video-gateway`. Test `curl -fsS http://192.168.1.60:2284/api/server/ping` from the Mac. The old loopback tunnel no longer applies. Plain HTTP exposes traffic to the network. Avoid router port forwarding and public exposure. Review [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
+3. For a direct trusted-LAN test, allow TCP 2284 only from your home subnet in the Proxmox firewall before changing the binding. Edit `~/.config/poolnoodle/server.env` and set `POOLNOODLE_BIND=192.168.1.60` to **the VM’s reserved LAN address**. Run `./scripts/poolnoodle-compose.sh up -d --no-deps home-video-gateway`. Test `curl -fsS http://192.168.1.60:2284/api/server/ping` from a client on the LAN. The old loopback tunnel no longer applies. Plain HTTP exposes traffic to the network. Avoid router port forwarding and public exposure. Review [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
 4. Visit the gateway in a browser and choose **PoolNoodle →** in **Explore**. The direct path is `/tv`. Give the TV app the **base URL** such as `https://video.example.net` or `http://192.168.1.60:2284`. Port 2283 goes directly to Immich and bypasses the companion API. Never publish the database, Valkey or ML ports.
 
 ## 10. Import a representative batch and tune the GPUs
@@ -255,7 +199,7 @@ Look for `CUDAExecutionProvider`, two cards in ML and one card in the server. Pr
 | Smart Search, face and supported OCR models | One ML process per exposed GPU. This fork’s [worker launcher](../../machine-learning/immich_ml/gunicorn_conf.py) assigns devices round-robin. Each worker loads its own models. More cards improve throughput across concurrent jobs. A single request uses one worker. See [Immich ML acceleration](https://docs.immich.app/features/ml-hardware-acceleration/). |
 | Video playback transcodes | NVENC on the GPU exposed to `immich-server`. For fewer competing jobs, reserve one GPU for transcoding and expose the others to ML. |
 | Scene labels | The keyword pass queries the existing Smart Search index. Let Smart Search finish first. |
-| Speech and short clips | [The indexer](worker.py) uses CPU int8 faster-whisper and CPU FFmpeg x264. First-pass transcription defaults to four threads. For an idle 12-vCPU VM try adding `-e WHISPER_THREADS=6` before the service name in the saved `pool_index` function, then source the file again. Compare elapsed time on similar new clips. |
+| Speech and short clips | [The indexer](worker.py) uses CPU int8 faster-whisper and CPU FFmpeg x264. First-pass transcription defaults to four threads. Allow CPU headroom for playback and the other workers. |
 | Second-pass captions and titles | [The refiner](refine.py) uses one low-priority CPU thread. [ViT-GPT2](vision.py) uses a CPU ONNX session. Adding GPU reservations alone leaves those code paths unchanged. |
 
 ## 11. Generate previews, subtitles, keywords and titles
@@ -264,19 +208,19 @@ Look for `CUDAExecutionProvider`, two cards in ML and one card in the server. Pr
 2. Run these commands in the VM. The limit counts successful media updates. The keyword refresh can still visit the whole owner library.
 
 ```bash
-source ~/.config/poolnoodle/commands.sh
-pool_index --limit 10
-pool_compose logs --tail=40 home-video-refiner home-video-titler
+cd /opt/poolnoodle
+./scripts/poolnoodle-compose.sh index --limit 10
+./scripts/poolnoodle-compose.sh logs --tail=40 home-video-refiner home-video-titler
 ```
 
 3. In PoolNoodle, check **Timeline**, hover playback, a title and the **⋮ → Download** menu. Play a known dialogue clip with captions enabled. Search a line under **Search → Spoken Word**. Check **Word Cloud** and **Tag Cloud** after refreshing. Some recordings have no audio or intelligible speech.
-4. When satisfied, run `pool_index` without the limit. Use one first-pass worker per owner. The first pass uses `small.en`. Uncertain audio is queued for `large-v3-turbo`. A custom first-pass model changes this workflow. Subsequent runs resume by file version and settings. Review failures such as incomplete MOV files and restore clean originals from backup when available.
-5. For later additions, first rescan the external library, wait for Immich jobs, then rerun `pool_index`. Use `pool_index --keywords-only` to refresh labels without redoing the media work. Immich library scanning and this companion step are separate. [Worker options and limitations](README.md#two-pass-subtitles) include handling of offline, edited and non-owned files.
+4. When satisfied, run `./scripts/poolnoodle-compose.sh index` without the limit. Use one first-pass worker per owner. The first pass uses `small.en`. Uncertain audio is queued for `large-v3-turbo`. A custom first-pass model changes this workflow. Subsequent runs resume by file version and settings. Review failures such as incomplete MOV files and restore clean originals from backup when available.
+5. For later additions, first rescan the external library, wait for Immich jobs, then rerun `./scripts/poolnoodle-compose.sh index`. Use `./scripts/poolnoodle-compose.sh index --keywords-only` to refresh labels without redoing the media work. Immich library scanning and this companion step are separate. [Worker options and limitations](README.md#two-pass-subtitles) include handling of offline, edited and non-owned files.
 
 ## 12. Back up, update and recover
 
-- Back up the NAS independently. For a consistent cold VM backup, finish any running indexer, run `pool_compose stop`, and use **Proxmox → VM → Backup → Backup now** with all local data disks included and storage outside this VM. Preserve the source, mode and env files, and the named volumes, especially `postgres`, `credentials`, `uploads` and `video-index`. Keep a database dump as described in [Immich backup and restore](https://docs.immich.app/administration/backup-and-restore/). Protect backups like your original videos.
-- After backup, verify the mount and run `pool_compose up -d --no-build --wait --wait-timeout 900`. Test restoring a backup to a separate, isolated VM before relying on it. Keep the same container paths and do not run two writers on the same volumes.
-- For updates, keep the previous source and a fresh backup, transfer the new checkout, run `pool_compose --profile index build` and then the same `up` command. Test playback, downloads, login and search. Reverting only an image may be unsafe after a database migration. Restore the matching backup if necessary.
-- For GPU trouble, change the mode with `echo cpu > ~/.config/poolnoodle/mode`. Run `pool_compose pull immich-machine-learning`, then `pool_compose up -d --no-build --wait --wait-timeout 900` and turn off hardware transcoding in Immich. Keep the same project name and data volumes. To retry CUDA, restore `cuda` mode, rebuild ML and bring the stack up again.
+- Back up the NAS independently. For a consistent cold VM backup, finish any running indexer, run `./scripts/poolnoodle-compose.sh stop`, and use **Proxmox → VM → Backup → Backup now** with all local data disks included and storage outside this VM. Preserve the source revision, `~/.config/poolnoodle/` and the named volumes, especially `postgres`, `credentials`, `uploads` and `video-index`. Keep a database dump as described in [Immich backup and restore](https://docs.immich.app/administration/backup-and-restore/). Protect backups like your original videos.
+- After backup, verify the mount and run `./scripts/poolnoodle-compose.sh up -d --no-build --wait --wait-timeout 900`. Test restoring a backup to a separate, isolated VM before relying on it. Keep the same container paths and do not run two writers on the same volumes.
+- For updates, record the running revision with `git rev-parse HEAD`, take a fresh backup and run `./scripts/update.sh codex/home-videos`. Substitute another trusted deployment branch or omit the branch to follow the current one. See [update behavior and recovery](../../scripts/README.md#4-update-from-github). Test playback, downloads, login and search. Restore a matching backup if you need to roll back a database migration.
+- For GPU trouble, turn off hardware transcoding in Immich. Set `POOLNOODLE_GPU=cpu` in `~/.config/poolnoodle/server.env` and rerun `./scripts/deploy.sh`. Keep the same project and data volumes. To retry, restore the original GPU setting and deploy again.
 - Do not use `docker compose down -v` for maintenance. It deletes the project’s persistent volumes. If the NAS disappears, pause scanning, stop the stack, restore the mount and verify it before resuming.

@@ -31,6 +31,10 @@
 > [!NOTE]
 > PoolNoodle is based on [Noodle Gallery](https://github.com/open-noodle/gallery), a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.0, and we rebase onto new upstream releases as they land. See [What's Different](#whats-different-from-upstream-immich) below.
 
+## Deploy PoolNoodle on a server
+
+Follow the [LXC and VM setup guide](scripts/README.md) to clone the repo inside the guest, choose CPU or NVIDIA acceleration, and connect your NAS. Run `./scripts/deploy.sh` there to rebuild with saved settings. Use `./scripts/update.sh codex/home-videos` to fetch the latest branch commit, rebuild and redeploy.
+
 ## Test PoolNoodle locally with Docker
 
 With Docker running, run this from the repository root. The build and all services run in containers. This creates an isolated test library in Docker volumes and leaves any existing Immich installation and NAS folders alone.

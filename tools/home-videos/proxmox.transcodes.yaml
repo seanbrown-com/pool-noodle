@@ -1,0 +1,10 @@
+# Optional before the first import. Create encoded-video on a mounted
+# data volume first. Refuse to create a fallback directory on the root disk.
+services:
+  immich-server:
+    volumes:
+      - type: bind
+        source: ${POOLNOODLE_TRANSCODES:?Set POOLNOODLE_TRANSCODES to the mounted encoded-video directory}
+        target: /data/encoded-video
+        bind:
+          create_host_path: false
