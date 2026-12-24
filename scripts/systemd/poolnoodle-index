@@ -1,0 +1,36 @@
+#!/bin/bash
+# Called from the deployment checkout by poolnoodle-index.service.
+set -euo pipefail
+source ./scripts/poolnoodle-compose.sh
+load_settings
+lock_deployment
+check_storage
+key=$config_dir/index.key
+[[ -f $key && ! -L $key && $(stat -c %u:%a "$key") == "$EUID:600" ]] ||
+    fail 'Expected a private index.key owned by the deployment user (mode 600).'
+
+index_once() {
+    local -a rc
+    # Pass the key over stdin, keeping it out of Compose metadata and arguments.
+    pool_compose run --rm --no-deps -T -e WHISPER_THREADS=2 --entrypoint sh home-video-indexer -ec '
+        IFS= read -r GALLERY_API_KEY
+        test -n "$GALLERY_API_KEY"
+        export GALLERY_API_KEY
+        exec nice -n 10 python worker.py "$@"
+    ' index "$@" < "$key" 2>&1 | awk '
+        /Scene classification unavailable/ { missing=1 }
+        /Scene classification unavailable|videos indexed for keywords|indexed, [0-9]+ failed|will retry on next scan/ { print; fflush() }
+        END { if (missing) exit 75 }
+    '
+    rc=("${PIPESTATUS[@]}")
+    (( rc[0] == 0 )) || fail "Indexer exited with status ${rc[0]}. Check Docker and the owner key."
+    return "${rc[1]}"
+}
+
+# Smart Search can time out during a cold model load. Retry just the labels.
+for attempt in 1 2 3; do
+    if index_once "$@"; then exit 0; else status=$?; fi
+    [[ $status == 75 && $attempt != 3 ]] || exit "$status"
+    set -- --keywords-only
+    sleep 20
+done

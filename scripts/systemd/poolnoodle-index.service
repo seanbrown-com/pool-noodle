@@ -1,0 +1,12 @@
+[Unit]
+Description=Index PoolNoodle home videos
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/poolnoodle
+Environment=HOME=/root
+UMask=0077
+ExecStart=/usr/local/libexec/poolnoodle-index

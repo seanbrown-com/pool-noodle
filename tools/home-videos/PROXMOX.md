@@ -216,6 +216,7 @@ cd /opt/poolnoodle
 3. In PoolNoodle, check **Timeline**, hover playback, a title and the **⋮ → Download** menu. Play a known dialogue clip with captions enabled. Search a line under **Search → Spoken Word**. Check **Word Cloud** and **Tag Cloud** after refreshing. Some recordings have no audio or intelligible speech.
 4. When satisfied, run `./scripts/poolnoodle-compose.sh index` without the limit. Use one first-pass worker per owner. The first pass uses `small.en`. Uncertain audio is queued for `large-v3-turbo`. A custom first-pass model changes this workflow. Subsequent runs resume by file version and settings. Review failures such as incomplete MOV files and restore clean originals from backup when available.
 5. For later additions, first rescan the external library, wait for Immich jobs, then rerun `./scripts/poolnoodle-compose.sh index`. Use `./scripts/poolnoodle-compose.sh index --keywords-only` to refresh labels without redoing the media work. Immich library scanning and this companion step are separate. [Worker options and limitations](README.md#two-pass-subtitles) include handling of offline, edited and non-owned files.
+6. To automate the companion pass, follow [nightly indexing](../../scripts/README.md#optional-nightly-indexing) inside the Docker guest. The timer uses a dedicated read-only key and shares the deployment lock with manual indexing and updates.
 
 ## 12. Back up, update and recover
 

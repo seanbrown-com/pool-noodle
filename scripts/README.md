@@ -82,6 +82,43 @@ After the Immich jobs finish, [create a limited library owner API key](../tools/
 ./scripts/poolnoodle-compose.sh index --limit 10
 ```
 
+### Optional nightly indexing
+
+On a systemd guest deployed as root in `/opt/poolnoodle`, you can run the [indexer](systemd/poolnoodle-index) daily at **4 a.m. Pacific**. The [timer](systemd/poolnoodle-index.timer) follows daylight saving time and catches up after downtime when the guest starts. Keep scheduled external library scans enabled in Immich. Those scans discover files on the NAS. This job refreshes keywords across the owner's eligible videos and skips completed media work when the version and settings match. It never adds library paths. A file discovered after the job runs will be picked up on the next pass.
+
+1. In the library owner's **Account Settings → API Keys**, create a separate key for nightly indexing with only `user.read`, `asset.read` and `asset.view`. These permissions apply to the account and are not limited to the pilot folder. Store the key inside the guest using this hidden prompt. This command refuses to overwrite an existing key.
+
+```bash
+cd /opt/poolnoodle
+(
+  set -euC
+  umask 077
+  keyfile=/root/.config/poolnoodle/index.key
+  test ! -e "$keyfile"
+  IFS= read -rs -p 'Nightly PoolNoodle key (hidden): ' key
+  echo
+  test -n "$key"
+  printf '%s\n' "$key" > "$keyfile"
+  stat -c '%a %U:%G %n' "$keyfile"
+)
+```
+
+2. Confirm `600 root:root`. After any pilot run finishes, install and test the service. A manual start runs a full incremental pass and may take hours on a large library. Omit the last command to wait for the scheduled run.
+
+```bash
+install -Dm755 scripts/systemd/poolnoodle-index /usr/local/libexec/poolnoodle-index
+install -m644 scripts/systemd/poolnoodle-index.{service,timer} /etc/systemd/system/
+systemd-analyze verify /etc/systemd/system/poolnoodle-index.{service,timer}
+systemctl daemon-reload
+systemctl enable --now poolnoodle-index.timer
+systemctl list-timers poolnoodle-index.timer
+systemctl start --no-block poolnoodle-index.service
+```
+
+3. Check the last run with `journalctl -u poolnoodle-index.service -n 30 --no-pager`. A successful one-shot service returns to inactive. The timer stays active. The worker uses two Whisper threads at reduced CPU priority. An unavailable scene model triggers up to two keyword-only retries. A missing mount, a busy deployment lock or a failed run blocks that pass. After correcting the issue, start the service again or wait for the next scheduled run.
+
+The key stays outside Git and travels to the temporary worker over standard input. Treat guest backups as confidential. Only run trusted code in this checkout. Reinstall the files above after updating the scheduler, then run `systemctl restart poolnoodle-index.timer` to apply schedule changes. To disable future runs, use `systemctl disable --now poolnoodle-index.timer`, let any active run finish and revoke the specific nightly key in Immich. If rotating the key, replace the private file with the new value before re-enabling the timer.
+
 ## 4. Update from GitHub
 
 Finish any active indexing run and [back up the database and volumes](../tools/home-videos/PROXMOX.md#12-back-up-update-and-recover) first. Run this in the same guest as the original deployment.

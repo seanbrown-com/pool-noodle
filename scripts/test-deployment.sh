@@ -9,6 +9,7 @@ export LOG="$tmp/docker.log" COMPOSE_PROFILES=index
 media="$tmp/test library"
 mkdir -p "$HOME" "$tmp/bin" "$tmp/repo/scripts" "$tmp/repo/tools/home-videos" "$media"
 cp scripts/{deploy,update,poolnoodle-compose}.sh "$tmp/repo/scripts/"
+cp -R scripts/systemd "$tmp/repo/scripts/"
 cp tools/home-videos/{local,proxmox*}.yaml "$tmp/repo/tools/home-videos/"
 cat > "$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -16,7 +17,27 @@ set -eu
 [[ -z ${COMPOSE_PROFILES:-} && $1 == compose || $1 == info ]] || exit 42
 echo "$*" >> "$LOG"
 if [[ -n ${FAIL_AT:-} && " $* " == *" $FAIL_AT "* ]]; then exit 7; fi
+if [[ " $* " == *" --entrypoint sh home-video-indexer -ec "* ]]; then
+    [[ -z ${GALLERY_API_KEY:-} && " $* " == *" -T "* ]] || exit 8
+    while [[ $1 != -ec ]]; do shift; done
+    exec sh "$@"
+fi
 STUB
+cat > "$tmp/bin/nice" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$*" == '-n 10 python worker.py'* && $GALLERY_API_KEY == 'test-nightly-key' ]] || exit 9
+echo "worker $*" >> "$LOG"
+case ${SCENE_TEST:-} in
+    unavailable) echo 'Scene classification unavailable (HTTPStatusError), keeping current labels' >&2 ;;
+    cold) [[ $* == *--keywords-only ]] || echo 'Scene classification unavailable (HTTPStatusError), keeping current labels' >&2 ;;
+esac
+echo '54 videos indexed for keywords'
+STUB
+printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/sleep"
+if [[ $(uname -s) == Darwin ]]; then
+    printf '%s\n' '#!/bin/sh' 'exec /usr/bin/stat -f "%u:%Lp" "$3"' > "$tmp/bin/stat"
+fi
 cat > "$tmp/bin/findmnt" <<'STUB'
 #!/usr/bin/env bash
 case "$3" in
@@ -59,6 +80,26 @@ grep -q 'build immich-machine-learning' "$LOG"
 printf 'example-key\n' | ./scripts/poolnoodle-compose.sh index --limit 10
 grep -q 'run --rm --no-deps -e GALLERY_API_KEY home-video-indexer --limit 10' "$LOG"
 if grep -q 'example-key' "$LOG"; then exit 1; fi
+
+# Exercise the installed job with a simulated Docker stdin and real shell entrypoint.
+nightly=./scripts/systemd/poolnoodle-index
+key="$HOME/.config/poolnoodle/index.key"
+reject "$nightly"
+printf '%s\n' test-nightly-key > "$key"
+chmod 644 "$key"
+reject "$nightly"
+chmod 600 "$key"
+mv "$media/four" "$media/offline"
+reject "$nightly"
+mv "$media/offline" "$media/four"
+if grep -q 'home-video-indexer -ec' "$LOG"; then exit 1; fi
+SCENE_TEST=cold "$nightly"
+[[ $(grep -c '^worker ' "$LOG") == 2 ]]
+grep -q '^worker -n 10 python worker.py --keywords-only$' "$LOG"
+if grep -q 'test-nightly-key' "$LOG"; then exit 1; fi
+if SCENE_TEST=unavailable "$nightly"; then exit 1; else [[ $? == 75 ]]; fi
+[[ $(grep -c '^worker ' "$LOG") == 5 ]]
+FAIL_AT=run reject "$nightly"
 cp "$HOME/.config/poolnoodle/server.env" "$tmp/original"
 reject ./scripts/deploy.sh --media "$media"
 
