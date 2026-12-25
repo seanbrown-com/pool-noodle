@@ -132,6 +132,8 @@ If you originally cloned `codex/home-videos`, the command above switches that ch
 
 The server keeps the same project name, paths, GPU settings and volumes. To change settings, edit `~/.config/poolnoodle/server.env` using one unquoted `KEY=value` per line. `POOLNOODLE_MEDIA_MOUNTS` accepts `root` for a mounted media directory, a positive count for read-only child mounts or `0` for a local folder. Use `./scripts/deploy.sh` with no arguments to rebuild the checked-out revision using the saved settings.
 
+During an update, the existing gateway can report `unhealthy` while Immich restarts. The script gives Compose up to 15 minutes to check the backend services, then starts or reuses the gateway. It checks the gateway immediately and retries up to 36 times at five-second intervals. These checks leave the containers running. Look for **PoolNoodle is ready** and the deployed Git revision after Docker reports a healthy gateway and the server responds with `pong`.
+
 ## Troubleshooting
 
 ```bash
@@ -142,6 +144,7 @@ git status -sb
 ```
 
 - A failed pull or build stops before replacing running services. The checkout may already be at the new revision. Correct the problem and rerun `./scripts/deploy.sh`.
+- If the gateway fails to recover, check `./scripts/poolnoodle-compose.sh logs --tail=100 home-video-gateway immich-server home-video-api`. The script prints the container status and exits with an error. It leaves the new containers in place for diagnosis.
 - If startup fails, inspect logs before switching versions. Migrations may have run. Restore the matching backup if required. Avoid `down -v`, which deletes volumes.
 - If a mount is missing, restore it before starting or indexing. The scripts check mounts at deployment time. Also ensure the host mounts storage before Docker restarts the services at boot.
 - To check the update workflow in a disposable Git clone with simulated Docker commands, run `./scripts/test-deployment.sh`.

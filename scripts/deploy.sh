@@ -57,6 +57,38 @@ SETTINGS
     echo "Saved settings in $config."
 }
 
+startup_failed() {
+    pool_compose ps -a >&2 || true
+    fail "$1 Inspect ./scripts/poolnoodle-compose.sh logs --tail=100"
+}
+
+wait_for_gateway() {
+    local attempt state reply previous=''
+    # Caddy probes Immich every five seconds. Allow 36 retries after the
+    # backends are ready, without restarting containers or rerunning jobs.
+    for attempt in {0..36}; do
+        if (( attempt > 0 )); then sleep 5; fi
+        state=$(pool_compose ps --all --format '{{.State}} {{.Health}}' home-video-gateway) ||
+            startup_failed 'Could not check gateway health.'
+        case "$state" in
+            'running healthy')
+                if reply=$(pool_compose exec -T home-video-gateway wget -qO- -T 3 http://127.0.0.1:2284/api/server/ping) &&
+                    [[ ${reply//[[:space:]]/} == '{"res":"pong"}' ]]; then
+                    printf '%s\n' "$reply"
+                    return 0
+                fi
+                state='ping did not return pong' ;;
+            'running starting'|'running unhealthy') ;;
+            *) startup_failed "Unexpected gateway state (${state:-missing})." ;;
+        esac
+        if [[ $state != "$previous" ]]; then
+            printf 'Waiting for the PoolNoodle gateway (%s).\n' "$state"
+            previous=$state
+        fi
+    done
+    startup_failed "Gateway did not recover after 36 retries ($state)."
+}
+
 case "${1:-}" in -h|--help) usage; exit ;; esac
 lock_deployment
 if (( $# )); then
@@ -82,9 +114,17 @@ if [[ ${POOLNOODLE_GPU:-cpu} != cpu ]]; then
 fi
 pool_compose --profile index build home-video-api home-video-indexer home-video-refiner home-video-titler
 check_storage
-if ! pool_compose up -d --no-build --wait --wait-timeout 900; then
-    pool_compose ps -a >&2 || true
-    fail 'Startup failed. Inspect ./scripts/poolnoodle-compose.sh logs --tail=100'
-fi
-pool_compose exec -T home-video-gateway wget -qO- http://127.0.0.1:2284/api/server/ping
-printf '\nPoolNoodle is ready at http://%s:2284/tv\n' "$POOLNOODLE_BIND"
+# An existing gateway can already be unhealthy while Immich is being replaced.
+# Compose --wait would fail immediately on that stale result. Let Compose check
+# the other active services first, including the one-shot db-password job.
+services=$(pool_compose config --services)
+backends=()
+while IFS= read -r service; do
+    [[ $service == home-video-gateway ]] || backends+=("$service")
+done <<< "$services"
+pool_compose up -d --no-build --wait --wait-timeout 900 "${backends[@]}" ||
+    startup_failed 'Backend startup failed.'
+pool_compose up -d --no-build --no-deps home-video-gateway ||
+    startup_failed 'Gateway startup failed.'
+wait_for_gateway
+printf 'PoolNoodle is ready at http://%s:2284/tv (revision %s)\n' "$POOLNOODLE_BIND" "$revision"

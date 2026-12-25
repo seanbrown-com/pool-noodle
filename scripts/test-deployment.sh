@@ -17,6 +17,26 @@ set -eu
 [[ -z ${COMPOSE_PROFILES:-} && $1 == compose || $1 == info ]] || exit 42
 echo "$*" >> "$LOG"
 if [[ -n ${FAIL_AT:-} && " $* " == *" $FAIL_AT "* ]]; then exit 7; fi
+case "$*" in
+    *' config --services')
+        printf '%s\n' db-password database redis immich-server home-video-api home-video-gateway \
+            immich-machine-learning home-video-refiner home-video-titler ;;
+    *' ps --all --format {{.State}} {{.Health}} home-video-gateway')
+        case ${GATEWAY_TEST:-} in
+            recovering)
+                case $(grep -c ' ps --all --format ' "$LOG") in
+                    1) echo 'running unhealthy' ;;
+                    2) echo 'running starting' ;;
+                    *) echo 'running healthy' ;;
+                esac ;;
+            stuck) echo 'running unhealthy' ;;
+            stopped) echo 'exited unhealthy' ;;
+            missing) ;;
+            *) echo 'running healthy' ;;
+        esac ;;
+    *' exec -T home-video-gateway wget '*'http://127.0.0.1:2284/api/server/ping')
+        if [[ ${GATEWAY_TEST:-} == bad-response ]]; then echo 'Bad gateway'; else echo '{"res":"pong"}'; fi ;;
+esac
 if [[ " $* " == *" --entrypoint sh home-video-indexer -ec "* ]]; then
     [[ -z ${GALLERY_API_KEY:-} && " $* " == *" -T "* ]] || exit 8
     while [[ $1 != -ec ]]; do shift; done
@@ -74,7 +94,8 @@ reject ./scripts/deploy.sh --lxc --media "$media" --transcodes "$tmp/disk/encode
 mv "$media/offline" "$media/four"
 ./scripts/deploy.sh
 grep -q 'compose -p poolnoodle .*proxmox.cdi.yaml .*proxmox.transcodes.yaml --profile index build' "$LOG"
-grep -q 'proxmox.transcodes.yaml up -d --no-build --wait' "$LOG"
+grep -q 'proxmox.transcodes.yaml up -d --no-build --wait --wait-timeout 900 db-password database redis immich-server home-video-api immich-machine-learning home-video-refiner home-video-titler$' "$LOG"
+grep -q ' up -d --no-build --no-deps home-video-gateway$' "$LOG"
 grep -q 'home-video-gateway wget' "$LOG"
 grep -q 'build immich-machine-learning' "$LOG"
 printf 'example-key\n' | ./scripts/poolnoodle-compose.sh index --limit 10
@@ -109,10 +130,35 @@ cat >> "$tmp/repo/scripts/deploy.sh" <<'MARKER'
 echo "new deployment script" >> "$LOG"
 MARKER
 git -C "$tmp/repo" commit -qam release
-./scripts/update.sh feature/test
+: > "$LOG"
+GATEWAY_TEST=recovering ./scripts/update.sh feature/test > "$tmp/update"
+grep -q 'Waiting for the PoolNoodle gateway (running unhealthy)' "$tmp/update"
+grep -q "PoolNoodle is ready .*$(git rev-parse --short HEAD)" "$tmp/update"
+[[ $(grep -c ' up -d ' "$LOG") == 2 && $(grep -c ' ps --all --format ' "$LOG") == 3 ]]
+[[ $(grep -c ' exec -T home-video-gateway wget ' "$LOG") == 1 ]]
 grep -q 'new deployment script' "$LOG"
 [[ $(git rev-parse HEAD) == "$(git -C "$tmp/repo" rev-parse HEAD)" ]]
 cmp "$HOME/.config/poolnoodle/server.env" "$tmp/original"
+
+# Failures still report status and never announce readiness. Only a running
+# gateway gets a recovery window. Do not repeat either Compose up command.
+: > "$LOG"
+FAIL_AT=--wait reject ./scripts/deploy.sh
+if grep -q ' --no-deps home-video-gateway' "$LOG"; then exit 1; fi
+FAIL_AT=--no-deps reject ./scripts/deploy.sh
+FAIL_AT=ps reject ./scripts/deploy.sh
+for mode in stopped missing stuck bad-response; do
+    : > "$LOG"
+    GATEWAY_TEST=$mode reject ./scripts/deploy.sh
+    grep -q ' ps -a$' "$LOG"
+    if grep -q 'PoolNoodle is ready' "$tmp/rejected"; then exit 1; fi
+    [[ $(grep -c ' up -d ' "$LOG") == 2 ]]
+    case "$mode" in
+        stopped|missing) [[ $(grep -c ' ps --all --format ' "$LOG") == 1 ]] ;;
+        stuck) [[ $(grep -c ' ps --all --format ' "$LOG") == 37 ]] ;;
+        bad-response) grep -q 'ping did not return pong' "$tmp/rejected" ;;
+    esac
+done
 
 # Default to that branch. A failed build must never try to replace the services.
 git -C "$tmp/repo" commit --allow-empty -qm next
