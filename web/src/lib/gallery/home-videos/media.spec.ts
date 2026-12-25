@@ -32,6 +32,25 @@ test('a broken thumbnail tries the preview and indexed poster before showing an 
   expect(target.textContent).toContain('errors.failed_to_load_asset');
 });
 
+test('a video imported before metadata extraction recovers in place when a thumbnail arrives', async () => {
+  const target = document.createElement('div');
+  target.hidden = true;
+  document.body.append(target);
+  onTestFinished(() => target.remove());
+  const view = await render(Poster, { target, props: { id, thumbhash: null, duration: null } });
+  for (let i = 0; i < 3; i++) {
+    target.querySelector('img')!.dispatchEvent(new Event('error'));
+    await tick();
+  }
+  expect(target.textContent).toContain('home_video_no_preview');
+  await view.rerender({ id, thumbhash: null, duration: null, titled: true });
+  expect(target.querySelector('img')?.src).toContain(`/home-videos/${id}/poster`);
+  await view.rerender({ id, thumbhash: 'ready', duration: 30_000, titled: true });
+  const url = new URL(target.querySelector('img')!.src);
+  expect(url.searchParams.get('size')).toBe('thumbnail');
+  expect(url.searchParams.get('c')).toBe('ready');
+});
+
 test('a direct viewer can turn captions on and off and follows native track changes', async ({ settle }) => {
   authManager.setUser(factory.user());
   authManager.setPreferences(factory.preferences());

@@ -24,8 +24,7 @@
     events,
     isHoliday,
     recentWindow,
-    recordedDays,
-    type Day,
+    recordedDaysQuery,
     type EventKind,
   } from '#lib/gallery/home-videos/events.ts';
   import { foldersQuery } from '#lib/gallery/home-videos/folders.ts';
@@ -62,7 +61,6 @@
   const albums = createPreloadedQuery(() => getAllAlbumsQuery());
   const config = createPreloadedQuery(() => getUserConfigQuery());
   let selection = $state(recent);
-  let days = $state.raw<Day[]>();
   let input = $state('');
   const modes = {
     smart: 'home_video_anything',
@@ -115,13 +113,35 @@
   const faces = $derived(people.data?.pages.flatMap((page) => page.people).filter((person) => !person.isHidden) ?? []);
   const names = $derived(new Map(faces.map((person) => [person.id, person.name || $t('cmdk_unnamed_person')])));
   const peopleTitle = $derived(selection.people.map((id) => names.get(id) ?? $t('cmdk_unnamed_person')).join(' · '));
+  // An external scan creates assets before it knows their recording date or Live Photo pairing.
+  // Keep the player and the selection for a new album stable while the import runs.
+  const canRefresh = $derived(position === undefined && panel !== 'save');
+  const timeline = createQuery(() => ({
+    ...recordedDaysQuery(visibilityRevision),
+    refetchInterval: section === 'timeline' && canRefresh ? 60_000 : false,
+  }));
   const results = createInfiniteQuery(() => ({
     ...moviesQuery(selection),
     enabled: !directory && !inCloud && !waiting,
+    staleTime: 0,
+    refetchOnWindowFocus: canRefresh && section === 'timeline',
+    refetchInterval: (query) =>
+      canRefresh &&
+      (selection.day || query.state.data?.pages.some((page) => page.items.some((movie) => movie.thumbhash === null)))
+        ? 60_000
+        : false,
   }));
   const items = $derived(results.data?.pages.flatMap((page) => page.items) ?? []);
   const movies = $derived(selection.event || selection.mode === 'smart' ? eventMovies(items) : items);
   const titleIds = $derived(playlistIds(movies));
+  // A day search and the buckets can straddle an import. Only a complete, successful
+  // local-day result is authoritative. A partial page can also include adjacent UTC dates.
+  const days = $derived.by(() => {
+    const date = selection.day;
+    const buckets = timeline.data;
+    if (!date || !buckets || !results.isSuccess || results.hasNextPage) return buckets;
+    return buckets.map((day) => (day.date === date ? { date, count: titleIds.length } : day));
+  });
   const titles = createQuery(() => ({
     queryKey: ['home-video-titles', titleIds],
     queryFn: ({ signal }) => loadTitles(titleIds, signal),
@@ -161,17 +181,10 @@
   };
 
   $effect(() => {
-    // Invalidate the date strip and collection counts after archive or undo.
+    // Refresh the cloud counts after archive or undo.
     void visibilityRevision;
     const controller = new AbortController();
     const { signal } = controller;
-    void recordedDays(signal)
-      .then((data) => {
-        if (!signal.aborted) days = data;
-      })
-      .catch(() => {
-        /* Older servers still have the date form. */
-      });
     const narrow = matchMedia('(max-width: 680px)');
     const prepare = async (request: Promise<Term[]>, set: (value: CloudLayout | null) => void) => {
       try {
@@ -241,7 +254,10 @@
     screen.scrollTop = 0;
     if (target === 'people' || target === 'albums') return openDirectory(target);
     if (target === 'folders') return openFolder();
-    if (target === 'timeline') return openTimeline();
+    if (target === 'timeline') {
+      void timeline.refetch();
+      return openTimeline();
+    }
     if (target === 'events') return selectEvent(selection.event ?? 'birthdays');
     if (target === 'favorites') return browse({ ...recent, favorites: true }, $t('favorites'));
     if (target === 'recent') return browse({ ...recent, recent: recentWindow(new Date()) }, $t('home_video_recent'));
@@ -776,7 +792,7 @@
                 }}
               >
                 <span class="poster">
-                  <Poster id={movie.id} />
+                  <Poster id={movie.id} thumbhash={movie.thumbhash} duration={movie.duration} titled={!!metadata} />
                   {#if hovered === index}
                     <video
                       muted

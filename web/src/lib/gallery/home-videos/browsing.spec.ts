@@ -56,6 +56,40 @@ test.beforeEach(async ({ api, settle, data, logger }) => {
   expect(logger.error.calls).toEqual([]);
 });
 
+test('the day count follows the complete local-date result during an import, never a partial page', async ({
+  api,
+  data,
+  settle,
+}) => {
+  const date = '2024-11-18';
+  const videos = Array.from({ length: 6 }, (_, i) =>
+    factory.asset({ type: AssetTypeEnum.Video, localDateTime: date + 'T03:00:00Z', originalFileName: `game-${i}.mov` }),
+  );
+  const previous = factory.asset({ type: AssetTypeEnum.Video, localDateTime: '2024-11-17T22:00:00Z' });
+  let count = 19;
+  api.on({
+    getTimeBuckets: () => ({ json: [{ timeBucket: date, count }] }),
+    searchAssets: ({ body }) => {
+      const result = data.searchAssets({});
+      result.assets.items = body.cursor ? videos.slice(3) : [previous, ...videos.slice(0, 3)];
+      result.assets.nextCursor = body.cursor ? null : 'next';
+      return { json: result };
+    },
+  });
+  await button('timeline').click();
+  const dayBar = (n: number) => button(`Nov 18, 2024 · ${n} videos`);
+  await dayBar(19).click();
+  await settle();
+  await expect.element(dayBar(19)).toHaveAttribute('aria-pressed', 'true');
+  await button('load_more').click();
+  await settle();
+  await expect.element(dayBar(6)).toHaveAttribute('aria-pressed', 'true');
+  expect(page.getByText(/^game-\d\.mov$/).elements()).toHaveLength(6);
+  count = 7;
+  await button('timeline').click();
+  await expect.element(dayBar(7)).toBeVisible();
+});
+
 test('the picker is opt-in, and faces replace the timeline with a single or combined person view', async ({
   api,
   settle,

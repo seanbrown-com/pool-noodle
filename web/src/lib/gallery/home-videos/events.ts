@@ -1,5 +1,7 @@
 import { videoRequest } from '#lib/gallery/home-videos/request.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { AssetTypeEnum, AssetVisibility, TimeBucketSize, getTimeBuckets } from '@immich/sdk';
+import { queryOptions } from '@tanstack/svelte-query';
 
 // Conservative SigLIP2 cutoffs. Event views should be allowed to return zero videos.
 export const events = {
@@ -11,23 +13,30 @@ export const events = {
 export type EventKind = keyof typeof events;
 export type Day = { date: string; count: number };
 
+const videoBuckets = {
+  bucketSize: TimeBucketSize.Day,
+  $type: AssetTypeEnum.Video,
+  visibility: AssetVisibility.Timeline,
+  withStacked: false,
+  withSharedSpaces: true,
+  withPartners: true,
+};
+
 export async function recordedDays(signal: AbortSignal): Promise<Day[]> {
-  const buckets = await getTimeBuckets(
-    {
-      bucketSize: TimeBucketSize.Day,
-      $type: AssetTypeEnum.Video,
-      visibility: AssetVisibility.Timeline,
-      withStacked: false,
-      withSharedSpaces: true,
-      withPartners: true,
-    },
-    videoRequest(signal),
-  );
+  const buckets = await getTimeBuckets(videoBuckets, videoRequest(signal));
   return buckets
     .filter(({ count }) => count > 0)
     .map(({ timeBucket, count }) => ({ date: timeBucket.slice(0, 10), count }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export const recordedDaysQuery = (revision: number) =>
+  queryOptions({
+    queryKey: [...QueryKeys.timeBuckets(videoBuckets), 'poolnoodle', revision],
+    queryFn: ({ signal }) => recordedDays(signal),
+    staleTime: 0,
+    gcTime: 0,
+  });
 
 // Gregorian Easter, using the Meeus / Jones / Butcher algorithm.
 function easter(year: number) {

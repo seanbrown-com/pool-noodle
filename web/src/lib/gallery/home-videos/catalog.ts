@@ -10,7 +10,15 @@ import {
 import { directoryFilter, inFolder, onlineVideos } from '#lib/gallery/home-videos/folders.ts';
 import { videoHeaders, videoRequest } from '#lib/gallery/home-videos/request.ts';
 import { createUrl } from '#lib/utils.ts';
-import { AssetOrder, AssetTypeEnum, SearchOrderField, searchAssets, searchSmart, type SearchFilter } from '@immich/sdk';
+import {
+  AssetOrder,
+  AssetTypeEnum,
+  SearchOrderField,
+  searchAssets,
+  searchSmart,
+  type AssetResponseDto,
+  type SearchFilter,
+} from '@immich/sdk';
 import { infiniteQueryOptions } from '@tanstack/svelte-query';
 import { shuffle } from 'lodash-es';
 
@@ -19,9 +27,18 @@ export type Movie = {
   name: string;
   date?: string;
   duration?: number | null;
+  thumbhash?: string | null;
   startMs?: number;
   text?: string;
 };
+
+const movieFromAsset = (asset: AssetResponseDto): Movie => ({
+  id: asset.id,
+  name: asset.originalFileName,
+  date: asset.localDateTime.slice(0, 10),
+  duration: asset.duration,
+  thumbhash: asset.thumbhash,
+});
 
 export type Selection = {
   mode: 'visual' | 'speech' | 'smart' | 'description' | 'ocr';
@@ -97,12 +114,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
     return {
       items: assets.items
         .filter((asset) => batch.includes(asset.id) && asset.type === AssetTypeEnum.Video)
-        .map((asset) => ({
-          id: asset.id,
-          name: asset.originalFileName,
-          date: asset.localDateTime.slice(0, 10),
-          duration: asset.duration,
-        })),
+        .map((asset) => movieFromAsset(asset)),
       cursor: end < selection.locationIds.length ? end : undefined,
     };
   }
@@ -189,8 +201,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
       );
       for (const asset of assets.items) {
         const date = asset.localDateTime.slice(0, 10);
-        if (dates.includes(date))
-          page.items.push({ id: asset.id, name: asset.originalFileName, date, duration: asset.duration });
+        if (dates.includes(date)) page.items.push(movieFromAsset(asset));
       }
       if (assets.nextCursor) page.cursor = { dates: assets.nextCursor };
     }
@@ -222,7 +233,7 @@ export const fetchMovies = async (selection: Selection, cursor: Cursor, signal: 
         (!selection.day || date === selection.day) &&
         (!selection.season || inSeason(date, new Date(selection.season)))
       )
-        page.items.push({ id: asset.id, name: asset.originalFileName, date, duration: asset.duration });
+        page.items.push(movieFromAsset(asset));
     }
     if (assets.nextCursor) {
       page.cursor = { ...(typeof page.cursor === 'object' && page.cursor), visual: assets.nextCursor };

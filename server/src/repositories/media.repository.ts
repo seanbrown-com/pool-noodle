@@ -22,6 +22,7 @@ import {
 } from 'src/enum.js';
 import { writeAtomically } from 'src/gallery/utils/atomic-write.js';
 import { bitmapPixels, saveBitmap } from 'src/gallery/utils/image-adjust.js';
+import { videoFrameSink } from 'src/gallery/utils/video-frame-sink.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type {
   Bitmap,
@@ -375,12 +376,7 @@ export class MediaRepository {
 
   async getVideoFrame(input: string, options: TranscodeCommand): Promise<Buffer> {
     const chunks: Buffer[] = [];
-    const output = new Writable({
-      write(chunk: Buffer, _encoding, callback) {
-        chunks.push(chunk);
-        callback();
-      },
-    });
+    const output = videoFrameSink(chunks);
     await this.transcode(input, output, options);
     return Buffer.concat(chunks);
   }

@@ -19,7 +19,7 @@
 <div class="board">
   {#if movies.length > 0}
     <button type="button" class="feature" onclick={play}>
-      {#key movies[0].id}<Poster id={movies[0].id} />{/key}
+      <Poster id={movies[0].id} thumbhash={movies[0].thumbhash} duration={movies[0].duration} titled={!!title} />
       <span><Icon icon={mdiPlay} size="32" />{title || $t('home_video_play_all')}</span>
     </button>
   {/if}
