@@ -25,6 +25,7 @@ import {
   VideoContainer,
 } from 'src/enum.js';
 import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
+import { preferOnDemandVideo } from 'src/gallery/utils/on-demand-video.js';
 import { getRelativeEncodedVideoPath, getRelativePersonThumbnailPath } from 'src/gallery/utils/storage-keys.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
@@ -665,6 +666,9 @@ export class MediaService extends BaseService {
     }
 
     let { ffmpeg } = await this.getConfig({ withCache: true });
+    if (await preferOnDemandVideo(asset, ffmpeg, this.videoStreamRepository)) {
+      return JobStatus.Skipped;
+    }
     const target = this.getTranscodeTarget(ffmpeg, videoStream, audioStream);
     if (target === TranscodeTarget.None && !this.isRemuxRequired(ffmpeg, format)) {
       const encodedVideo = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });

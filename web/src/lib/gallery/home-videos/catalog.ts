@@ -28,6 +28,7 @@ export type Movie = {
   date?: string;
   duration?: number | null;
   thumbhash?: string | null;
+  isEdited?: boolean;
   startMs?: number;
   text?: string;
 };
@@ -35,6 +36,7 @@ export type Movie = {
 const movieFromAsset = (asset: AssetResponseDto): Movie => ({
   id: asset.id,
   name: asset.originalFileName,
+  isEdited: asset.isEdited,
   date: asset.localDateTime.slice(0, 10),
   duration: asset.duration,
   thumbhash: asset.thumbhash,

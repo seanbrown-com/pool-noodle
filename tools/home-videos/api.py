@@ -127,7 +127,7 @@ def scenes(search: SceneSearch, context=Depends(session)):
                     if len(items) == PAGE:
                         return {"items": items, "before": cursor}
                     items.append({"id": key, "name": asset["originalFileName"], "date": date,
-                                  "duration": asset.get("duration")})
+                                  "duration": asset.get("duration"), "isEdited": asset.get("isEdited")})
             cursor += 1
     return {"items": items, "before": None}
 
@@ -238,7 +238,7 @@ def speech(search: Search, context=Depends(session)):
     return {
         "items": [
             {"id": key, "name": current[key]["originalFileName"], "date": (current[key].get("localDateTime") or "")[:10],
-             "startMs": start, "text": words}
+             "startMs": start, "text": words, "isEdited": current[key].get("isEdited")}
             for _, key, start, words, fingerprint in rows[:PAGE]
             if key in current and version(current[key]) == fingerprint
         ],

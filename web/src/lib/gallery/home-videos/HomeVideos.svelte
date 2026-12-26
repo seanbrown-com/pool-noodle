@@ -30,10 +30,12 @@
   import { foldersQuery } from '#lib/gallery/home-videos/folders.ts';
   import { detectIndex, previewSource } from '#lib/gallery/home-videos/media.ts';
   import { links, sections, type Section } from '#lib/gallery/home-videos/navigation.ts';
+  import { moviePlayer } from '#lib/gallery/home-videos/playback.ts';
   import { moveFocus } from '#lib/gallery/home-videos/remote.ts';
   import { datedFilename, loadTitles } from '#lib/gallery/home-videos/titles.ts';
   import { createAlbumMutation, getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { createInfiniteQuery, createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
+  import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getAllPeoplePagesQuery } from '#lib/queries/person.query.ts';
   import { Route } from '#lib/route.ts';
@@ -58,6 +60,7 @@
   import { t } from 'svelte-i18n';
 
   const recent: Selection = { mode: 'visual', query: '', people: [], ascending: false };
+  const publicConfig = createPreloadedQuery(getPublicConfigQuery);
   const albums = createPreloadedQuery(() => getAllAlbumsQuery());
   const config = createPreloadedQuery(() => getUserConfigQuery());
   let selection = $state(recent);
@@ -846,17 +849,11 @@
   {#if playing && position !== undefined}
     <section class="player">
       {#key position}
-        <!-- svelte-ignore a11y_media_has_caption (Captions loads the indexed track after the server checks access) -->
         <video
           bind:this={player}
           controls
           playsinline
-          autoplay
-          src={getAssetPlaybackUrl({ id: playing.id })}
-          onloadedmetadata={({ currentTarget }) => {
-            currentTarget.currentTime = (playing?.startMs ?? 0) / 1000;
-          }}
-          onerror={() => (playbackError = true)}
+          {@attach moviePlayer(playing, publicConfig.data.ffmpeg.realtime.enabled, () => (playbackError = true))}
           onended={advance}
         ></video>
       {/key}

@@ -7,6 +7,9 @@ services:
     restart: unless-stopped
   immich-server:
     restart: unless-stopped
+    environment:
+      # Applies only when the admin explicitly enables real-time streaming and accepts HEVC/MOV.
+      POOLNOODLE_DIRECT_HEVC: "1"
   immich-machine-learning:
     restart: unless-stopped
   home-video-api:

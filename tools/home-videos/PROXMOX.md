@@ -225,3 +225,5 @@ cd /opt/poolnoodle
 - For updates, record the running revision with `git rev-parse HEAD`, take a fresh backup and run `./scripts/update.sh main`. Substitute another trusted deployment branch or omit the branch to follow the current one. See [update behavior and recovery](../../scripts/README.md#4-update-from-github). Test playback, downloads, login and search. Restore a matching backup if you need to roll back a database migration.
 - For GPU trouble, turn off hardware transcoding in Immich. Set `POOLNOODLE_GPU=cpu` in `~/.config/poolnoodle/server.env` and rerun `./scripts/deploy.sh`. Keep the same project and data volumes. To retry, restore the original GPU setting and deploy again.
 - Do not use `docker compose down -v` for maintenance. It deletes the project’s persistent volumes. If the NAS disappears, pause scanning, stop the stack, restore the mount and verify it before resuming.
+
+For on-demand playback and retiring existing conversions, see [Direct playback and temporary streams](PLAYBACK.md).
