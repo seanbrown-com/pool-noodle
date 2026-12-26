@@ -4,7 +4,7 @@ import { CLS_REQ, ClsServiceManager } from 'nestjs-cls';
 import { AssetType, AssetVisibility } from 'src/enum.js';
 import type { DB } from 'src/schema/index.js';
 
-// The web view opts into a narrower result set. Keep all existing ownership, space and
+// PoolNoodle web and TV opt into a narrower result set. Keep all existing ownership, space and
 // visibility checks in the caller. In particular, never change the source asset or its albums.
 export function withHomeVideos<O>(query: SelectQueryBuilder<DB, 'asset', O>) {
   const request = ClsServiceManager.getClsService().get<Request | undefined>(CLS_REQ);

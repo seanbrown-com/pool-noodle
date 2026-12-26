@@ -4,8 +4,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { withHomeVideos } from 'src/gallery/utils/home-videos.js';
 import type { DB } from 'src/schema/index.js';
+import { searchAssetBuilderWithLocalTaken } from 'src/utils/asset-filter.js';
+import { searchAssetBuilderLegacy } from 'src/utils/database.js';
 
-describe('PoolNoodle web video selection', () => {
+describe('PoolNoodle video selection', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(`
     CREATE TABLE asset (id TEXT, ownerId TEXT DEFAULT 'me', type TEXT DEFAULT 'VIDEO',
@@ -31,14 +33,17 @@ describe('PoolNoodle web video selection', () => {
   });
   afterAll(() => db.close());
 
-  function ids(header?: string) {
+  function ids(header?: string, source: 'direct' | 'map' | 'search' = 'direct') {
     const cls = ClsServiceManager.getClsService();
     return cls.run(() => {
       cls.set(CLS_REQ, { headers: { 'x-poolnoodle-web': header } });
-      const { sql, parameters } = kysely
-        .selectFrom('asset')
+      const queries = {
+        direct: () => kysely.selectFrom('asset').$call(withHomeVideos),
+        map: () => searchAssetBuilderLegacy(kysely, {}),
+        search: () => searchAssetBuilderWithLocalTaken(kysely, {}),
+      };
+      const { sql, parameters } = queries[source]()
         .where('asset.ownerId', '=', 'me')
-        .$call(withHomeVideos)
         .select('asset.id')
         .orderBy('asset.id')
         .compile();
@@ -52,6 +57,10 @@ describe('PoolNoodle web video selection', () => {
 
   it('keeps real short videos, skips identified motion companions and filters before paging', () => {
     expect(ids('1')).toEqual(['blank', 'clip', 'grouped']);
+  });
+  it.each(['map', 'search'] as const)('applies the same opt-in scope to legacy %s requests', (source) => {
+    expect(ids('1', source)).toEqual(['blank', 'clip', 'grouped']);
+    expect(ids(undefined, source)).toEqual(ids());
   });
   it.each([undefined, '0', 'true'])('leaves ordinary Immich and native requests alone (%s)', (header) => {
     expect(ids(header)).toEqual([

@@ -520,6 +520,7 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
   return kysely
     .withPlugin(joinDeduplicationPlugin)
     .selectFrom('asset')
+    .$call(withHomeVideos)
     .$if(!!options.visibility, (qb) => {
       // Visibility modes (AssetSearchBuilderOptions.visibility):
       //   - a concrete AssetVisibility  -> exactly that state
