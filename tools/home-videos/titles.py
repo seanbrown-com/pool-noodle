@@ -18,8 +18,12 @@ def initialize_titles(db):
             ticket INTEGER PRIMARY KEY AUTOINCREMENT, video TEXT UNIQUE NOT NULL,
             available INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS title_inputs (
+            video TEXT PRIMARY KEY, version TEXT NOT NULL, thumbnail BLOB NOT NULL
+        );
     """)
     for table, column, event, source in (
+        ("title_inputs", "video", "INSERT", "new"),
         ("videos", "id", "INSERT", "new"),
         ("videos", "id", "UPDATE OF preview,captions,version", "new"),
         ("scene_labels", "video", "INSERT", "new"),
@@ -41,6 +45,7 @@ def initialize_titles(db):
 
 
 def forget_title(db, key):
+    db.execute("DELETE FROM title_inputs WHERE video=?", (key,))
     db.execute("DELETE FROM title_queue WHERE video=?", (key,))
     db.execute("DELETE FROM movie_titles WHERE video=?", (key,))
 

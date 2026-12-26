@@ -1,4 +1,4 @@
-"""Local image captioning for the short, silent preview. No media leaves the worker."""
+"""Local image captioning for still thumbnails and silent previews."""
 from functools import lru_cache
 import subprocess
 
@@ -30,11 +30,11 @@ def load():
     return session("encoder_model"), session("decoder_model"), Tokenizer.from_file(path("tokenizer.json"))
 
 
-def frame(clip, *, poster=False):
+def frame(clip, *, poster=False, still=False):
     # Preview MP4s are faststart. Pick a frame in the middle sample, even for very short clips.
     mode = ["-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe"] if poster else [
         "-frames:v", "1", "-s", "224x224", "-pix_fmt", "rgb24", "-f", "rawvideo"]
-    for seek in ("2.5", "0"):
+    for seek in (("0",) if still else ("2.5", "0")):
         image = subprocess.check_output(
             ["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "pipe", "-threads", "1",
              "-i", "pipe:0", "-ss", seek, "-threads", "1", *mode, "pipe:1"], input=clip, timeout=30)
@@ -43,11 +43,11 @@ def frame(clip, *, poster=False):
     raise ValueError("No usable preview frame")
 
 
-def caption(clip):
+def caption(clip, *, still=False):
     import numpy as np
 
     encoder, decoder, tokenizer = load()
-    rgb = np.frombuffer(frame(clip), dtype=np.uint8).reshape(224, 224, 3)
+    rgb = np.frombuffer(frame(clip, still=still), dtype=np.uint8).reshape(224, 224, 3)
     pixels = rgb.transpose(2, 0, 1)[None].astype(np.float32) / 127.5 - 1
     hidden = encoder.run(None, {"pixel_values": pixels})[0]
     end = 50256

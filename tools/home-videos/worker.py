@@ -257,7 +257,17 @@ def index_keywords(db, assets, labels):
             forget(db, key)
 
 
-def refresh_keywords(api, owner, db):
+def refresh_keywords(api, owner, db, *, reconcile=False):
+    assets = list(videos(api, owner, with_exif=True))
+    if reconcile:
+        # Only a complete, owner-scoped snapshot can retire previously indexed Live Photos.
+        # Cancel old speech and title tickets before the expensive scene and media passes.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            old = {row[0] for row in db.execute("""SELECT id FROM videos UNION SELECT video FROM scene_meta
+                UNION SELECT video FROM movie_titles UNION SELECT video FROM title_inputs""")}
+            for key in old.difference(asset["id"] for asset in assets):
+                remove(db, key)
     labels = {}
     try:
         for asset, label in visual_labels(api, owner, VIDEO, eligible):
@@ -265,12 +275,45 @@ def refresh_keywords(api, owner, db):
     except (ValueError, KeyError, httpx.HTTPError) as error:
         print(f"Scene classification unavailable ({type(error).__name__}), keeping current labels", file=sys.stderr)
         labels = None
-    assets = list(videos(api, owner, with_exif=True))
     index_keywords(db, assets, labels)
     print(f"{len(assets)} videos indexed for keywords", flush=True)
+    return assets
+
+
+def stage_titles(api, db, assets, limit=None):
+    # Keep the API key in the owner scan. The offline titler consumes small thumbnails
+    # independently of Whisper, without creating dummy transcript or preview rows.
+    staged = unavailable = 0
+    for asset in assets:
+        key, stamp = str(UUID(asset["id"])), version(asset)
+        if db.execute("""SELECT 1 FROM movie_titles WHERE video=?1 AND version=?2 AND length(poster)>0 AND heading!=''
+            UNION ALL SELECT 1 FROM title_inputs WHERE video=?1 AND version=?2
+            UNION ALL SELECT 1 FROM videos WHERE id=?1 AND version=?2 AND length(preview)>0""",
+                      (key, stamp)).fetchone():
+            continue
+        thumbnail = b""
+        try:
+            response = api.get(f"assets/{key}/thumbnail", params={"size": "thumbnail"}, timeout=10)
+            response.raise_for_status()
+            if response.headers.get("content-type", "").startswith("image/"):
+                thumbnail = response.content
+        except httpx.HTTPError:
+            # Scene labels can still supply a title. The preview will follow later.
+            pass
+        unavailable += int(not thumbnail)
+        with db:
+            db.execute("INSERT OR REPLACE INTO title_inputs VALUES(?,?,?)", (key, stamp, thumbnail))
+        staged += 1
+        if limit and staged >= limit:
+            break
+    print(f"{staged} early title jobs staged, {unavailable} thumbnails unavailable", flush=True)
 
 
 def scan(api, options):
+    # Use the same server-side Live Photo pairing and CID rules as the web library
+    # for every worker search, including smart search and partial reruns.
+    if api is not None:
+        api.headers["x-poolnoodle-web"] = "1"
     owner = owner_id(api)
     path = database(owner)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -279,10 +322,13 @@ def scan(api, options):
     processed = failed = 0
     try:
         initialize(db)
-        if getattr(options, "keywords_only", False) or not (options.preview_only or options.captions_only):
-            refresh_keywords(api, owner, db)
-            if options.keywords_only:
+        keywords_only = getattr(options, "keywords_only", False)
+        if keywords_only or not (options.preview_only or options.captions_only):
+            assets = refresh_keywords(api, owner, db, reconcile=not keywords_only and not options.limit)
+            if keywords_only:
                 return 0
+            stage_titles(api, db, assets, options.limit)
+            del assets
         old = {row[0] for row in db.execute("SELECT id FROM videos")}
         for asset in videos(api, owner):
             key = asset["id"]

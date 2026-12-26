@@ -26,7 +26,7 @@ Albums are snapshots of the loaded videos. They keep references to full videos, 
 
 Both clouds cover the collection independently of the current search. Hover over a term to see its count. Open a link in a new tab to keep the cloud open. The subtitle indexer maintains word counts as it saves and removes videos. On the first scan after upgrading it also counts existing captions, without having to transcribe them again. Home videos checks current access and file versions before displaying either cloud. It prepares both layouts in memory. Reload the page after making changes.
 
-## Folders and Live Photos on the web
+## Folders and Live Photos
 
 In **PoolNoodle → Folders**, choose a top-level folder and follow its subfolders. Use the breadcrumbs to go back up. Only directories with indexed, visible videos somewhere inside them appear. The browser never needs access to your NAS.
 
@@ -105,7 +105,11 @@ The keyword index includes filenames, descriptions, locations, camera informatio
 
 ### Local video titles and poster recovery
 
-A full companion scan also prepares titles. The separate **home-video-titler** container runs at low priority on one CPU and picks up existing videos automatically. It uses strong scene labels for recognizable activities. For other recordings it captions a frame from the middle of the existing preview with [ViT-GPT2](https://huggingface.co/Xenova/vit-gpt2-image-captioning) running locally in ONNX Runtime. It can quote a short subtitle line, with preference for a phrase related to the scene. These are machine suggestions. Both objects in the frame and words in background audio can be misidentified.
+PoolNoodle indexing uses the web library's Live Photo filter for metadata, smart search, thumbnails, previews and speech. The first full scan after upgrading removes excluded clips' derived data and pending work from the companion index after reading all metadata pages. It preserves the original files and Immich records. Regular Immich background jobs keep their own settings.
+
+A full companion scan stages small Immich thumbnails before starting transcription. The separate **home-video-titler** container runs at low priority on one CPU. It uses strong scene labels for recognizable activities and otherwise describes the thumbnail with [ViT-GPT2](https://huggingface.co/Xenova/vit-gpt2-image-captioning) running locally in ONNX Runtime. When a thumbnail is missing, the worker can use a scene label or a later preview frame. A filename remains visible until the worker has enough evidence for a title.
+
+The initial title can appear before a preview or subtitles exist. Both the first Whisper pass and later subtitle refinements trigger reassessment when they write a track. A title can quote a short subtitle line, with preference for a phrase related to the scene. These are machine suggestions. Both objects in the frame and words in background audio can be misidentified.
 
 The model downloads to the shared Docker model cache the first time it is needed. The service has no Gallery key or originals mount. New or revised previews, subtitle tracks and automatic scene labels queue a title assessment. Previously generated visual descriptions can be reused when only the text changes. Title changes never rename a file or overwrite a description. Manual Gallery tags remain separate from automatic scene labels.
 

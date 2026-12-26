@@ -147,6 +147,7 @@ def clear_track(db, key):
 
 def write_track(db, key, stamp, profile, preview, captions, cues):
     # Caller owns the transaction so queue state, searchable terms and timestamps advance together.
+    db.execute("DELETE FROM title_inputs WHERE video=? AND version!=?", (key, stamp))
     clear_track(db, key)
     db.execute("INSERT INTO videos VALUES(?,?,?,?,?)", (key, stamp, profile, preview, captions))
     lines = []

@@ -148,6 +148,90 @@ class Workflow(unittest.TestCase):
         with gallery(unbounded) as client, self.assertRaises(ValueError):
             list(scenes.visual_labels(client,self.owner,catalog.VIDEO,catalog.eligible))
 
+    def test_full_scan_skips_live_photos_and_titles_before_whisper(self):
+        # The server hides paired clips only on requests carrying the PoolNoodle marker.
+        self.first([])
+        live = self.asset
+        video = dict(live, id=str(uuid4()), duration="0:00:02.000")
+        self.asset = video
+        self.options.captions_only = False
+        self.options.limit = None
+        key = video["id"]
+        downloads = []
+
+        def respond(request):
+            if request.url.path.endswith("/me"):
+                return httpx.Response(200, json={"id": self.owner})
+            if request.url.path.endswith("/thumbnail"):
+                downloads.append(request.url.path)
+                return httpx.Response(200, content=b"image", headers={"content-type": "image/webp"})
+            self.assertEqual(request.headers["x-poolnoodle-web"], "1")
+            items = [] if request.url.path.endswith("/smart") else [video]
+            return httpx.Response(200, json={"assets": {"items": items}})
+
+        def media_pass(api_client, db, asset, profile, options):
+            self.assertEqual(asset, video)
+            self.assertIsNone(db.execute("SELECT 1 FROM caption_jobs").fetchone())
+            self.assertIsNone(db.execute("SELECT 1 FROM videos").fetchone())
+            self.assertTrue(titler.process_one(db))
+            self.assertEqual(api.title_rows([key], (api_client, self.owner))[0]["title"], "Child running")
+            self.assertIsNone(db.execute("SELECT 1 FROM title_inputs").fetchone())
+            cues = [(0, 700, "Catch the ball!")]
+            catalog.save(db, video, profile, b"clip", worker.webvtt(cues), cues)
+
+        with (gallery(respond) as client, patch.object(scenes, "SCENES", {}),
+              patch.object(worker, "process", side_effect=media_pass) as process,
+              patch.object(vision, "frame", return_value=b"poster"),
+              patch.object(vision, "caption", return_value="a child running") as infer):
+            self.assertEqual(worker.scan(client, self.options), 0)
+            self.assertTrue(titler.process_one(self.db))
+            self.assertEqual(api.title_rows([key], (client, self.owner))[0]["title"], "Child running · “Catch the ball!”")
+            self.assertEqual(worker.scan(client, self.options), 0)
+            process.assert_called_once()
+            infer.assert_called_once_with(b"poster", still=True)
+            self.assertEqual(downloads, [f"/api/assets/{key}/thumbnail"])
+
+    def test_missing_thumbnail_uses_scene_and_later_refined_cues(self):
+        key = self.asset["id"]
+        worker.index_keywords(self.db, [self.asset], {(key, catalog.version(self.asset)): {"Birthday"}})
+        with gallery(lambda request: httpx.Response(404)) as client:
+            worker.stage_titles(client, self.db, [self.asset])
+        self.assertTrue(titler.process_one(self.db))
+        self.assertEqual(self.db.execute("SELECT heading FROM movie_titles").fetchone()[0], "Birthday Party")
+        self.first([])
+        with (patch.object(refine, "probe", return_value=(10, True)),
+              patch.object(refine, "transcribe", return_value=[(0, 2000, "Blow out the candles!")])):
+            self.assertTrue(refine.process_one(self.db, self.root))
+        self.assertTrue(titler.process_one(self.db))
+        self.assertEqual(self.db.execute("SELECT heading FROM movie_titles").fetchone()[0],
+                         "Birthday Party · “Blow out the candles!”")
+
+    def test_replacement_cannot_inherit_old_thumbnail_or_caption(self):
+        self.first([(0, 900, "First recording")])
+        newer = dict(self.asset, checksum="changed")
+        with gallery(lambda request: httpx.Response(200, content=b"new", headers={"content-type": "image/jpeg"})) as client:
+            worker.stage_titles(client, self.db, [newer])
+        with (patch.object(vision, "frame", return_value=b"poster"),
+              patch.object(vision, "caption", return_value="a cat")):
+            self.assertTrue(titler.process_one(self.db))
+        self.assertEqual(self.db.execute("SELECT version,heading FROM movie_titles").fetchone(),
+                         (catalog.version(newer), "Cat"))
+
+    def test_partial_metadata_failure_keeps_existing_index(self):
+        self.first([])
+        def respond(request):
+            if request.url.path.endswith("/me"):
+                return httpx.Response(200, json={"id": self.owner})
+            if "cursor" in json.loads(request.content):
+                return httpx.Response(503)
+            return httpx.Response(200, json={"assets": {"items": [], "nextCursor": "next"}})
+
+        self.options.captions_only = False
+        self.options.limit = None
+        with gallery(respond) as client, self.assertRaises(httpx.HTTPStatusError):
+            worker.scan(client, self.options)
+        self.assertEqual(self.db.execute("SELECT video FROM caption_jobs").fetchone()[0], self.asset["id"])
+
     def test_full_keyword_scan_respects_prompts_and_pagination(self):
         second = dict(self.asset, id=str(uuid4()), originalFileName="second.mov")
         other = dict(self.asset, id=str(uuid4()), ownerId=str(uuid4()))
