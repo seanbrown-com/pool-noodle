@@ -8,6 +8,8 @@ A real-time stream reads the original on demand. Immich removes idle session fil
 
 The Proxmox Compose override sets `POOLNOODLE_DIRECT_HEVC=1`. This skips background conversion for ordinary, nonfragmented 10-bit 4:2:0 HEVC MOVs under `/mnt/home-videos/` with streamable metadata under the **Required** policy. HEVC, MOV and the source audio must be accepted, real-time H.264 at 480p must be available, and edited derivatives are excluded. The skip leaves existing files and database records intact. Other media still follow the normal policy when jobs resume. Changing this environment variable to `0` and redeploying restores the normal conversion rule.
 
+On NVIDIA deployments, the deploy script runs a single synthetic HDR frame through the GPU in the server container. This prepares the CUDA filters before the first viewer requests a segment. No library assets are used. If you recreate the server outside the deploy script, run `./scripts/poolnoodle-compose.sh warm-video` once. A warm-up warning leaves the server available. Check GPU access and retry before relying on adaptive playback.
+
 ## Retiring older copies
 
 1. Keep originals mounted read-only and verify a current database backup. Record the asset ID, original path, original checksum, and generated path and size for each candidate. Exclude edited or trimmed assets, missing or unreadable sources, missing keyframes, unexpected paths, or files referenced elsewhere.

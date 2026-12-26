@@ -127,4 +127,5 @@ pool_compose up -d --no-build --wait --wait-timeout 900 "${backends[@]}" ||
 pool_compose up -d --no-build --no-deps home-video-gateway ||
     startup_failed 'Gateway startup failed.'
 wait_for_gateway
+warm_video_filters || echo 'Warning: NVIDIA warm-up failed. Check GPU access before relying on real-time video.' >&2
 printf 'PoolNoodle is ready at http://%s:2284/tv (revision %s)\n' "$POOLNOODLE_BIND" "$revision"

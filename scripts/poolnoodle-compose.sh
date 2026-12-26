@@ -96,9 +96,22 @@ pool_compose() {
     docker compose "${args[@]}" "$@"
 }
 
+warm_video_filters() {
+    [[ ${POOLNOODLE_GPU:-cpu} != cpu ]] || return 0
+    # A cold CUDA compiler can take longer than Immich's 15-second HLS
+    # segment deadline. Compile in the server's own cache with one fake frame.
+    local filters='format=p010le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc'
+    filters+=',hwupload_cuda,scale_cuda=-2:240,tonemap_cuda=desat=0:matrix=bt709:primaries=bt709'
+    filters+=':transfer=bt709:tonemap=hable:tonemap_mode=lum:peak=100:format=nv12'
+    echo 'Warming NVIDIA video filters...'
+    pool_compose exec -T immich-server timeout -k 5s 90s ffmpeg -nostdin -hide_banner -loglevel error \
+        -f lavfi -i color=s=640x360:d=0.1 -vf "$filters" -frames:v 1 -c:v h264_nvenc -preset p1 -f null -
+}
+
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     load_settings
     case "${1:-}" in
+        warm-video) warm_video_filters; exit ;;
         ps|logs|config|stop|down|exec) ;;
         index)
             shift

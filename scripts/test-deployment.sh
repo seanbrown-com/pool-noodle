@@ -98,6 +98,11 @@ grep -q 'proxmox.transcodes.yaml up -d --no-build --wait --wait-timeout 900 db-p
 grep -q ' up -d --no-build --no-deps home-video-gateway$' "$LOG"
 grep -q 'home-video-gateway wget' "$LOG"
 grep -q 'build immich-machine-learning' "$LOG"
+grep -q 'exec -T immich-server timeout .*ffmpeg .*tonemap_cuda=.*-frames:v 1 .* -f null -$' "$LOG"
+if FAIL_AT=ffmpeg ./scripts/poolnoodle-compose.sh warm-video; then exit 1; fi
+FAIL_AT=ffmpeg ./scripts/deploy.sh >"$tmp/warm" 2>&1
+grep -q 'Warning: NVIDIA warm-up failed' "$tmp/warm"
+grep -q 'PoolNoodle is ready' "$tmp/warm"
 printf 'example-key\n' | ./scripts/poolnoodle-compose.sh index --limit 10
 grep -q 'run --rm --no-deps -e GALLERY_API_KEY home-video-indexer --limit 10' "$LOG"
 if grep -q 'example-key' "$LOG"; then exit 1; fi
@@ -190,5 +195,5 @@ reject ./scripts/update.sh pilot
 export HOME="$tmp/cpu"
 ./scripts/deploy.sh --media "$media"
 grep -q 'proxmox.yaml up -d --no-build --wait' "$LOG"
-if grep -Eq 'build immich-machine-learning|proxmox\.(transcodes|cuda|cdi)\.yaml' "$LOG"; then exit 1; fi
+if grep -Eq 'build immich-machine-learning|proxmox\.(transcodes|cuda|cdi)\.yaml|ffmpeg' "$LOG"; then exit 1; fi
 echo 'PoolNoodle deployment tests passed.'
