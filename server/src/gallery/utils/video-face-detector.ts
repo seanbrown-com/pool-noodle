@@ -215,6 +215,7 @@ export class VideoFaceDetector {
     const sameFaceDistance = options.maxDistance;
 
     const tempDir = await mkdtemp(join(tmpdir(), 'gallery-video-faces-'));
+    let next: Promise<string | undefined> | undefined;
     try {
       const tracker = new FaceTracker(sameFaceDistance, facialRecognition.minScore);
       const framePaths = new Map<number, string>();
@@ -262,7 +263,7 @@ export class VideoFaceDetector {
       };
 
       // The next frame is extracted while the ML service works on this one.
-      let next = times.length > 0 ? extract(0, times[0]) : undefined;
+      next = times.length > 0 ? extract(0, times[0]) : undefined;
       for (const [index, t] of times.entries()) {
         reportProgress(index);
         const path = await next;
@@ -287,8 +288,6 @@ export class VideoFaceDetector {
           await unlink(framePath).catch(() => {});
         }
       }
-      await next;
-
       if (!frameSize) {
         this.deps.logger.warn(`No frame of video ${id} could be read, detecting faces on its poster instead`);
         await this.deps.videoFaceRepository.markSampled(id);
@@ -361,7 +360,9 @@ export class VideoFaceDetector {
           (unreadable > 0 ? `, ${plural(unreadable, 'frame')} unreadable` : ''),
       );
     } finally {
-      await rm(tempDir, { recursive: true, force: true });
+      // A failed prediction can leave FFmpeg writing the prefetched frame during cleanup.
+      await next;
+      await rm(tempDir, { recursive: true, force: true, maxRetries: 3 });
     }
 
     return JobStatus.Success;

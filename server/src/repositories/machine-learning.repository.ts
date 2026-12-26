@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Duration } from 'luxon';
 import { MachineLearningConfig } from 'src/dtos/config.dto.js';
+import { fetchPrediction } from 'src/gallery/utils/fetch-prediction.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 
 export interface BoundingBox {
@@ -225,7 +226,7 @@ export class MachineLearningRepository {
     ]) {
       try {
         const tFetch = performance.now();
-        const response = await fetch(new URL('predict', url), {
+        const response = await fetchPrediction(config, new URL('predict', url), {
           method: 'POST',
           body: formData,
           headers: this.connectionHeaders,

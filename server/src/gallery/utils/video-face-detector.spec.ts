@@ -1,4 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetType, AssetVisibility, JobName, JobStatus, SourceType } from 'src/enum.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
@@ -135,6 +137,26 @@ describe('VideoFaceDetector', () => {
       mocks.machineLearning.detectFaces.mockResolvedValueOnce({ imageWidth: 1920, imageHeight: 1080, faces });
     }
   };
+
+  it('drains the next frame before cleanup when prediction fails and preserves the prediction error', async () => {
+    let written: string | undefined;
+    vi.mocked(VideoFrameReader.prototype.extractFrame).mockImplementation(async (_input, output, t) => {
+      if (t > 1) {
+        await delay(30);
+        await writeFile(output, 'prefetched');
+        written = output;
+      } else {
+        await writeFile(output, 'first');
+      }
+    });
+    const reset = new Error('prediction connection reset');
+    mocks.machineLearning.detectFaces.mockRejectedValueOnce(reset);
+
+    await expect(sut.handleDetectFaces({ id: 'asset-id' })).rejects.toBe(reset);
+    expect(written).toBeDefined();
+    await expect(readFile(dirname(written!))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(mocks.videoFace.apply).not.toHaveBeenCalled();
+  });
 
   it('leaves videos to upstream single-frame detection when the feature is off', async () => {
     mocks.systemMetadata.get.mockResolvedValue({});
