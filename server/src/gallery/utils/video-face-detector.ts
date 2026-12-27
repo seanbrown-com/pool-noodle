@@ -103,7 +103,7 @@ export class VideoFaceDetector {
   private frames: VideoFrameReader;
 
   constructor(private deps: VideoFaceDetectorDependencies) {
-    this.frames = deps.frames ?? new VideoFrameReader();
+    this.frames = deps.frames ?? new VideoFrameReader({ nvdec: process.env.POOLNOODLE_FACE_NVDEC === '1' });
   }
 
   /**

@@ -2,6 +2,8 @@
 
 **Already have an LXC with Docker, read-only NAS mounts and a shared GPU?** Go straight to the [server deployment guide](../../scripts/README.md). It includes an LXC preset for one CDI GPU, four media mounts and a separate transcode volume. The PCI passthrough instructions below are for dedicated VM GPUs.
 
+The shared GPU preset runs face frame extraction at normal priority and uses NVIDIA decoding for common 1080p and 4K H.264 and HEVC sources, including 10-bit HEVC. If decoding fails, the worker retries that sample on the CPU and uses software for the rest of that video. Sampling times, scene cuts and stored videos stay unchanged. To restore low-priority software extraction, set `POOLNOODLE_FACE_NVDEC=0` in the deployment environment and redeploy.
+
 This guide sets up a **new, separate server** for an existing video library on a NAS. Immich owns accounts, the database, decoding and media access. In **Explore**, select **PoolNoodle →** to open the video interface at `/tv`. Phones and the [TV app](FIRE-TV.md) use the same gateway. All application services run in Docker inside the VM.
 
 The example assumes a dedicated Ubuntu Server 24.04 LTS x86-64 VM, two RTX 3060s and a read-only NFS export. The example IP addresses are placeholders. Substitute your own throughout. Start with a small folder and keep any original installation until you have checked the new server. This procedure does not carry over your existing accounts, manual tags, people names, favorites or index. To keep them, restore a consistent backup of the existing stack before importing any videos. Never connect two live stacks to the same database or index.

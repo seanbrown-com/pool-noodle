@@ -2,6 +2,8 @@
 # Use this instead of the two-device VM override (proxmox.cuda.yaml).
 services:
   immich-server:
+    environment:
+      POOLNOODLE_FACE_NVDEC: "${POOLNOODLE_FACE_NVDEC:-1}"
     devices:
       - "nvidia.com/gpu=0"
   immich-machine-learning:

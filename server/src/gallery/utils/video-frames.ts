@@ -1,6 +1,6 @@
 import { decodeImage, imageDimensions } from '@immich/native-core';
 import ffmpeg from 'fluent-ffmpeg';
-import { stat } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import type { ConfigFFmpegDto } from 'src/dtos/config.dto.js';
 import { readFaceGreyscalePixels } from 'src/gallery/utils/image-quality.js';
 import type { VideoStreamInfo } from 'src/types.js';
@@ -33,6 +33,11 @@ ffmpeg and image work for video face sampling (specs/2026-10-31-video-face-frame
 detector's logic can be tested without either.
 */
 export class VideoFrameReader {
+  // A probe returns a fresh stream object for each video. Remember a failed decoder only for this pass.
+  private readonly softwareOnly = new WeakSet<VideoStreamInfo>();
+
+  constructor(private readonly options: { nvdec?: boolean } = {}) {}
+
   /**
   Times of hard cuts, from one pass over keyframes only, at a fraction of the cost of a full decode. It finds the
   cuts an encoder marked with a keyframe, which x264 and x265 usually do; a cut it did not mark is left to the
@@ -61,7 +66,7 @@ export class VideoFrameReader {
   One frame at `timeSeconds`, rotated upright, scaled and tone-mapped with the same filters the video poster uses,
   so an HDR phone video is not washed out.
   */
-  extractFrame(
+  async extractFrame(
     input: string,
     output: string,
     timeSeconds: number,
@@ -74,13 +79,47 @@ export class VideoFrameReader {
     // BaseConfig's filters are the scale and tone-map steps on their own; ThumbnailConfig's own override adds the
     // poster-picking filters in front of them, which a frame at a chosen time must not have.
     const filters = BaseConfig.prototype.getFilterOptions.call(config, videoStream);
+    const { width, height, codecName, pixelFormat } = videoStream;
+    const longEdge = Math.max(width, height);
+    const useNvdec =
+      this.options.nvdec &&
+      longEdge >= 1920 &&
+      longEdge <= 4096 &&
+      (codecName === 'hevc' || codecName === 'h264') &&
+      (pixelFormat === 'yuv420p' ||
+        pixelFormat === 'yuvj420p' ||
+        (codecName === 'hevc' && pixelFormat === 'yuv420p10le')) &&
+      !this.softwareOnly.has(videoStream);
 
+    if (useNvdec) {
+      try {
+        await this.decodeFrame(input, output, timeSeconds, videoStream.index, filters, true);
+        return;
+      } catch {
+        this.softwareOnly.add(videoStream);
+        // A failed decoder can leave a partial JPEG at this sample's temporary path.
+        await rm(output, { force: true });
+      }
+    }
+    await this.decodeFrame(input, output, timeSeconds, videoStream.index, filters, false);
+  }
+
+  private decodeFrame(
+    input: string,
+    output: string,
+    timeSeconds: number,
+    streamIndex: number,
+    filters: string[],
+    hardware: boolean,
+  ): Promise<void> {
+    // Only offload decoding. Keep rotation, scaling and tone mapping on the existing software filter path.
+    const decoder = hardware ? ['-hwaccel', 'cuda', '-threads', '1', '-filter_threads', '1'] : [];
     return new Promise((resolve, reject) => {
-      ffmpeg(input, { niceness: 10 })
-        .inputOptions(['-ss', timeSeconds.toFixed(3)])
+      ffmpeg(input, { niceness: this.options.nvdec ? 0 : 10 })
+        .inputOptions([...decoder, '-ss', timeSeconds.toFixed(3)])
         .outputOptions([
           '-map',
-          `0:${videoStream.index}`,
+          `0:${streamIndex}`,
           '-frames:v',
           '1',
           '-q:v',
